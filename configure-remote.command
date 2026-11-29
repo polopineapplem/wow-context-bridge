@@ -10,6 +10,12 @@ if [ -z "$PWSH" ]; then
   echo "or see https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-macos"
   read -r -p "Press Enter to close." _; exit 1
 fi
+# "-Join" without a code: ask for it (paste the line printed by configure-remote -Export).
+if [ "$#" -eq 1 ] && [ "$1" = "-Join" ]; then
+  read -r -p "Paste the join code (wcb1:...): " WCB_JOIN
+  set -- -Join "$WCB_JOIN"
+  unset WCB_JOIN
+fi
 "$PWSH" -NoProfile -File ./configure-remote.ps1 "$@"
 status=$?
 read -r -p "Press Enter to close." _

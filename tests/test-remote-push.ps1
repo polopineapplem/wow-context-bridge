@@ -92,6 +92,27 @@ Check (!((Get-UploadBody (Snap) $hist).Contains('digest'))) 'internal history di
 $one=Get-UploadBody (Snap) (Join-Path $tmp 'missing.jsonl') | ConvertFrom-Json
 Check (@($one.history).Count -eq 0) 'missing history file uploads an empty list'
 
+$tagged=Get-UploadBody (Snap) $hist | ConvertFrom-Json
+Check ($tagged.history[0].character -eq 'Test') 'history entries carry the character name (D24)'
+
+# ---------- Join code (D24) ----------
+$full=[pscustomobject]@{enabled=$true;url='https://example.invalid/';uploadToken=('u'*43);readToken=('r'*43)}
+$code=ConvertTo-JoinCode $full
+Check ($code.StartsWith('wcb1:') -and $code -match '^wcb1:[A-Za-z0-9_-]+$') 'join code is wcb1: + base64url'
+$j=ConvertFrom-JoinCode $code
+Check ($j.url -eq 'https://example.invalid' -and $j.uploadToken -eq $full.uploadToken -and $null -eq $j.readToken) 'default join code: url + upload token, no read token'
+$j=ConvertFrom-JoinCode (ConvertTo-JoinCode $full $true)
+Check ($j.readToken -eq $full.readToken) 'join code with -IncludeReadToken carries the read token'
+$j=ConvertFrom-JoinCode ("  "+$code.Substring(0,20)+"`r`n"+$code.Substring(20)+" ")
+Check ($j.uploadToken -eq $full.uploadToken) 'whitespace and line breaks in a pasted code are ignored'
+function Bad($c) { try { $null=ConvertFrom-JoinCode $c; return $false } catch { return $true } }
+Check (Bad 'https://example.invalid') 'a URL is not a join code'
+Check (Bad 'wcb1:@@@@') 'damaged code is refused'
+Check (Bad $code.Substring(0,$code.Length-7)) 'truncated code is refused'
+$enc={ param($o) 'wcb1:'+(ConvertTo-Base64Url ($utf8.GetBytes(($o | ConvertTo-Json -Compress)))) }
+Check (Bad (& $enc @{u='http://example.invalid';t=('u'*43)})) 'join code with plain http is refused'
+Check (Bad (& $enc @{u='https://example.invalid';t='short'})) 'join code with a short upload token is refused'
+
 # ---------- Failure handling ----------
 $down=[pscustomobject]@{enabled=$true;url='http://127.0.0.1:9';uploadToken=$good}
 $st=New-PushState

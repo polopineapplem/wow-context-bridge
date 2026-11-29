@@ -33,7 +33,8 @@ test('upload requires the upload token', async () => {
   assert.equal(env.storage.writes, 0);
   const ok = await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: live(), history } });
   assert.equal(ok.status, 200);
-  assert.equal(env.storage.writes, 1, 'one storage write per upload');
+  assert.equal((await ok.json()).character, fixture.character.name);
+  assert.equal(env.storage.writes, 2, 'two row writes per upload (character + index)');
   assert.equal((await call(env, '/upload', { method: 'GET', token: UPLOAD_TOKEN })).status, 200, 'GET /upload checks the token only');
 });
 
@@ -70,6 +71,7 @@ test('upload validation', async () => {
   assert.equal(await bad({ snapshot: { ...live(), schemaVersion: 2 } }), 400);
   assert.equal(await bad({ snapshot: { schemaVersion: 1, capturedAt: now() } }), 400);
   assert.equal(await bad({ snapshot: live(), history: 'x' }), 400);
+  assert.equal(await bad({ snapshot: { ...live(), character: { level: 22 } } }), 400, 'character needs a name');
   assert.equal(await bad({ snapshot: live(), pad: 'x'.repeat(1024 * 1024) }), 413);
   assert.equal(env.storage.writes, 0);
 });
@@ -82,7 +84,8 @@ test('MCP protocol over HTTP', async () => {
   assert.equal((await mcp(env, rpc(1, 'initialize', { protocolVersion: '1999-01-01' }))).body.result.protocolVersion, '2025-06-18');
   assert.equal((await mcp(env, { jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
   const tools = (await mcp(env, rpc(2, 'tools/list'))).body.result.tools;
-  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_equipment', 'get_game_profile', 'get_player_context', 'get_quests', 'get_recent_changes']);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_equipment', 'get_game_profile', 'get_player_context', 'get_quests', 'get_recent_changes', 'list_characters']);
+  for (const n of ['get_player_context', 'get_quests', 'get_equipment', 'get_recent_changes']) assert.equal(tools.find((t) => t.name === n).inputSchema.properties.character.type, 'string', `${n} takes character`);
   assert.ok(tools.every((t) => t.annotations.readOnlyHint === true));
   assert.equal((await mcp(env, rpc(3, 'tools/call', { name: 'nope' }))).body.error.code, -32602);
   assert.equal((await mcp(env, rpc(4, 'nope'))).body.error.code, -32601);
@@ -111,6 +114,7 @@ test('no upload yet: no fabricated character', async () => {
   assert.equal(ctx.freshness.stale, true);
   assert.equal(ctx.freshness.summary, 'no snapshot uploaded yet');
   assert.deepEqual((await tool(env, 'get_recent_changes')).changes, []);
+  assert.deepEqual((await tool(env, 'list_characters')).characters, []);
 });
 
 test('tools return the uploaded snapshot (same fields as mcp-server.ps1)', async () => {
@@ -145,24 +149,128 @@ test('tools return the uploaded snapshot (same fields as mcp-server.ps1)', async
 });
 
 test('freshness: stale after 4 minutes, silent uploader reported', async () => {
-  const env = makeEnv();
+  let env = makeEnv();
   await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: { ...live(), capturedAt: now() - 230 } } });
   assert.equal((await tool(env, 'get_player_context')).freshness.stale, false, '230 s is still fresh');
+  env = makeEnv(); // an older snapshot would not replace the newer one (D24), so start empty
   await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: { ...live(), capturedAt: now() - 300 } } });
   let f = (await tool(env, 'get_player_context')).freshness;
   assert.equal(f.stale, true);
   assert.equal(f.readerLikelyRunning, true);
   assert.equal(f.summary, 'game not sending (offline, loading or in combat)');
   // Uploader stopped: last upload 10 minutes ago.
-  const state = await env.storage.get('state');
+  const key = `char:${fixture.character.name}`;
+  const state = await env.storage.get(key);
   state.receivedAt -= 600;
-  await env.storage.put('state', state);
+  await env.storage.put(key, state);
   f = (await tool(env, 'get_player_context')).freshness;
   assert.equal(f.readerLikelyRunning, false);
   assert.match(f.summary, /not sending; data is from the last upload/);
   // Historical fixture (capturedAt long ago) is never reported live.
-  await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: fixture } });
-  assert.equal((await tool(env, 'get_player_context')).freshness.stale, true);
+  const env2 = makeEnv();
+  await call(env2, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: fixture } });
+  assert.equal((await tool(env2, 'get_player_context')).freshness.stale, true);
+});
+
+// ---------- D24: player -> character, several devices ----------
+const charSnap = (name, realm, capturedAt, level = 22) => ({ ...structuredClone(fixture), capturedAt, character: { ...fixture.character, name, realm, level } });
+const up = async (env, snapshot, hist) => {
+  const r = await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot, ...(hist ? { history: hist } : {}) } });
+  assert.equal(r.status, 200);
+  return r.json();
+};
+
+test('characters are stored separately; default is the newest snapshot', async () => {
+  const env = makeEnv();
+  const t = now();
+  await up(env, charSnap('Alpha', '', t - 100, 30));
+  await up(env, charSnap('Beta', '', t - 10, 12));
+  assert.equal(env.objectIds().length, 1, 'one player object (default)');
+  assert.deepEqual(env.storage.keys().sort(), ['char:Alpha', 'char:Beta', 'index']);
+  let ctx = await tool(env, 'get_player_context');
+  assert.equal(ctx.character.name, 'Beta');
+  assert.equal(ctx.characterId, 'Beta');
+  assert.equal(ctx.characterCount, 2);
+  ctx = await tool(env, 'get_player_context', { character: 'alpha' });
+  assert.equal(ctx.character.name, 'Alpha', 'name match is case-insensitive');
+  assert.equal(ctx.character.level, 30);
+  assert.equal((await tool(env, 'get_quests', { character: 'Alpha' })).characterId, 'Alpha');
+  const list = await tool(env, 'list_characters');
+  assert.equal(list.defaultCharacter, 'Beta');
+  assert.deepEqual(list.characters.map((c) => [c.id, c.level, c.default]), [['Beta', 12, true], ['Alpha', 30, false]]);
+  assert.equal(list.characters[0].stale, false);
+  // Unknown character: no fabricated data, the list instead.
+  const miss = await tool(env, 'get_player_context', { character: 'Gamma' });
+  assert.equal(miss.status, 'character_not_found');
+  assert.equal(miss.characters.length, 2);
+  assert.ok(!('character' in miss));
+  // Alpha plays again: becomes the default.
+  await up(env, charSnap('Alpha', '', t, 31));
+  assert.equal((await tool(env, 'get_player_context')).character.level, 31);
+});
+
+test('same name on two realms: ids are Name-Realm, a bare name is ambiguous', async () => {
+  const env = makeEnv();
+  await up(env, charSnap('Same', 'RealmA', now() - 5));
+  await up(env, charSnap('Same', 'RealmB', now()));
+  assert.deepEqual((await tool(env, 'list_characters')).characters.map((c) => c.id).sort(), ['Same-RealmA', 'Same-RealmB']);
+  assert.equal((await tool(env, 'get_player_context', { character: 'Same' })).status, 'ambiguous_character');
+  assert.equal((await tool(env, 'get_player_context', { character: 'Same-RealmA' })).character.realm, 'RealmA');
+});
+
+test('two devices: history merged and deduplicated, older snapshot does not win', async () => {
+  const env = makeEnv();
+  const t = now();
+  const h = (at, change) => ({ capturedAt: at, location: { zone: 'Z' }, changes: [change] });
+  // Device A (played earlier) and device B (now) upload overlapping history.
+  await up(env, charSnap('Alpha', '', t - 600, 20), [h(t - 900, 'baseline'), h(t - 700, 'level 19 -> 20')]);
+  let r = await up(env, charSnap('Alpha', '', t, 21), [h(t - 700, 'level 19 -> 20'), h(t - 100, 'baseline'), h(t - 50, 'level 20 -> 21')]);
+  assert.equal(r.snapshotAccepted, true);
+  // Device A is still running and sends a heartbeat with its old snapshot and one extra entry.
+  r = await up(env, charSnap('Alpha', '', t - 600, 20), [h(t - 900, 'baseline'), h(t - 700, 'level 19 -> 20'), h(t - 650, 'zone A -> B')]);
+  assert.equal(r.snapshotAccepted, false, 'older snapshot is not stored');
+  const ctx = await tool(env, 'get_player_context');
+  assert.equal(ctx.character.level, 21, 'newest snapshot kept');
+  const changes = (await tool(env, 'get_recent_changes', { limit: 200 })).changes.map((e) => e.changes[0]);
+  assert.deepEqual(changes, ['baseline', 'level 19 -> 20', 'zone A -> B', 'baseline', 'level 20 -> 21'], 'union, no duplicates, oldest first');
+  // Cap: at most 200 entries kept.
+  const many = Array.from({ length: 150 }, (_, i) => h(t - 5000 + i, `step ${i}`));
+  await up(env, charSnap('Alpha', '', t + 1, 21), many);
+  await up(env, charSnap('Alpha', '', t + 2, 21), many.map((e) => ({ ...e, capturedAt: e.capturedAt + 2000 })));
+  assert.equal((await tool(env, 'get_recent_changes', { limit: 200 })).changes.length, 200);
+  assert.equal((await env.storage.get('char:Alpha')).history.length, 200);
+});
+
+test('history entries tagged with another character are dropped', async () => {
+  const env = makeEnv();
+  await up(env, charSnap('Beta', '', now()), [
+    { capturedAt: now() - 30, character: 'Alpha', changes: ['level 5 -> 6'] },
+    { capturedAt: now() - 20, character: 'Beta', changes: ['baseline'] },
+    { capturedAt: now() - 10, changes: ['untagged (older uploader)'] },
+  ]);
+  assert.deepEqual((await tool(env, 'get_recent_changes')).changes.map((e) => e.changes[0]), ['baseline', 'untagged (older uploader)']);
+});
+
+test('a snapshot from a clock far in the future does not block later uploads', async () => {
+  const env = makeEnv();
+  await up(env, charSnap('Alpha', '', now() + 3600, 20));
+  const r = await up(env, charSnap('Alpha', '', now(), 21));
+  assert.equal(r.snapshotAccepted, true);
+  assert.equal((await tool(env, 'get_player_context')).character.level, 21);
+});
+
+test('data stored before D24 (one `state` key) is migrated, not lost', async () => {
+  const env = makeEnv();
+  const snap = charSnap('Legacy', '', now() - 20, 22);
+  await env.storage.put('state', { snapshot: snap, history: [{ capturedAt: now() - 60, location: null, changes: ['baseline'] }], receivedAt: now() - 20 });
+  const ctx = await tool(env, 'get_player_context');
+  assert.equal(ctx.character.name, 'Legacy');
+  assert.equal(ctx.freshness.stale, false);
+  assert.deepEqual(ctx.recentChanges.map((e) => e.changes[0]), ['baseline']);
+  assert.deepEqual(env.storage.keys().sort(), ['char:Legacy', 'index']);
+  // A later upload of the same character merges into the migrated record.
+  await up(env, charSnap('Legacy', '', now(), 23), [{ capturedAt: now() - 5, changes: ['level 22 -> 23'] }]);
+  assert.deepEqual((await tool(env, 'get_recent_changes')).changes.map((e) => e.changes[0]), ['baseline', 'level 22 -> 23']);
 });
 
 // Game profile (D23): bundled copy of config/game-profile.json, same version check as mcp-server.ps1.

@@ -68,7 +68,25 @@ AI 助手请看“给 AI 助手的安装步骤”。
    - 没有的话：URL 填 `https://…workers.dev/mcp/<读取密钥>`。
 6. 问 Claude：“这个角色下一步做什么？”超过 4 分钟的数据会标为过期。
 
-**上传的内容：** 和 `player.json` 相同的数据，加上最近 50 条变化记录。从不上传聊天记录。拿到读取密钥或含密钥 URL 的人都能读取你的角色，所以两者都不要外传。泄露了就运行 `configure-remote -NewTokens -SetSecrets`，再重新添加连接器。
+### 添加另一台设备（Mac 和 Windows 用同一个服务器）
+
+在几台电脑上玩？每台都可以上传到同一个服务器。新设备需要本文件夹、PowerShell（Windows 自带；macOS 要装 PowerShell 7）和游戏，**不需要** Node.js、wrangler 或登录 Cloudflare。
+
+1. 在已经设置好的设备上，打印加入码：
+   - Windows：`configure-remote.bat -Export`
+   - macOS：`./configure-remote.command -Export`
+
+   它打印一行以 `wcb1:` 开头的文字，里面有服务器地址和上传密钥，没有读取密钥。像密码一样保管：拿到它的人可以往你的服务器上传。只有新设备也要显示连接器设置时，才加 `-IncludeReadToken`。
+2. 在新设备上，进入它的本文件夹：
+   - Windows：`configure-remote.bat -Join <加入码>`
+   - macOS：`./configure-remote.command -Join <加入码>`
+
+   也可以直接双击 `configure-remote`，按提示粘贴加入码。它把 `remote.json` 存到你的用户文件夹，打开上传并测试。显示 `PASS upload token accepted` 就成功了。加入码里没有读取密钥时出现 `SKIP read check` 是正常的。
+3. 在新设备上运行 `start.bat` / `start.command`。
+
+服务器按角色名和服务器分别保存每个角色，并合并所有设备的变化记录。AI 默认用数据最新的角色。要看别的角色，说出名字，或者问“有哪些角色？”（`list_characters`）。连接器不用改，也不用重新添加。
+
+**上传的内容：** 和 `player.json` 相同的数据，加上最近 50 条变化记录。从不上传聊天记录。服务器为每个角色保留最新快照和最多 200 条变化。拿到读取密钥或含密钥 URL 的人都能读取你的角色，所以两者都不要外传。泄露了就运行 `configure-remote -NewTokens -SetSecrets`，再重新添加连接器。
 
 **关闭：** 运行 `configure-remote.bat -Disable`（或 `./configure-remote.command -Disable`），然后重启读取器。要删除服务器和上面的数据，在 `remote` 文件夹里运行 `npx wrangler@4 delete`。
 

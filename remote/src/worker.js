@@ -1,7 +1,8 @@
 // Cloudflare Worker: snapshot upload + read-only remote MCP (streamable HTTP, JSON responses).
-// Storage: one SQLite-backed Durable Object holding the latest snapshot (one row write per upload).
+// Storage (D24): one SQLite-backed Durable Object per player (only 'default' for now), holding one
+// snapshot + merged history per character and a small index (two row writes per upload).
 // Secrets (set with `wrangler secret put`, never in the repo): UPLOAD_TOKEN, READ_TOKEN.
-import { handleRpc, parseUpload, MAX_UPLOAD_BYTES } from './core.js';
+import { handleRpc, parseUpload, mergeCharacter, selectCharacter, characterId, characterMeta, MAX_UPLOAD_BYTES, PLAYER_ID } from './core.js';
 
 const MIN_TOKEN_LENGTH = 32;
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -37,12 +38,15 @@ function bearer(request) {
 
 const unauthorized = () => json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer realm="wow-context-bridge"' });
 
-function store(env) {
-  return env.CONTEXT.get(env.CONTEXT.idFromName('default'));
+// Every token belongs to the one player for now. Multi-user later: map each token to its own
+// player id here; the Durable Object name 'default' stays the first player's (no data migration).
+function store(env, player = PLAYER_ID) {
+  return env.CONTEXT.get(env.CONTEXT.idFromName(player));
 }
 
-async function loadStored(env) {
-  const res = await store(env).fetch('https://store/get');
+async function loadView(env, selector) {
+  const q = selector ? `?character=${encodeURIComponent(selector)}` : '';
+  const res = await store(env).fetch(`https://store/get${q}`);
   if (!res.ok) throw new Error(`storage read failed (${res.status})`);
   return res.json();
 }
@@ -61,9 +65,10 @@ async function handleUpload(request, env) {
   const now = nowSeconds();
   const parsed = parseUpload(body, now);
   if (parsed.error) return json({ error: parsed.error }, 400);
-  const res = await store(env).fetch('https://store/put', { method: 'POST', body: JSON.stringify(parsed.stored) });
+  const res = await store(env).fetch('https://store/put', { method: 'POST', body: JSON.stringify(parsed.upload) });
   if (!res.ok) return json({ error: 'storage write failed' }, 502);
-  return json({ ok: true, receivedAt: now });
+  const r = await res.json();
+  return json({ ok: true, receivedAt: now, character: parsed.upload.id, snapshotAccepted: r.accepted });
 }
 
 async function handleMcp(request, env, pathToken) {
@@ -72,8 +77,12 @@ async function handleMcp(request, env, pathToken) {
   if (request.method !== 'POST') return json({ error: 'method not allowed; this server has no SSE stream' }, 405, { allow: 'POST' });
   let msg;
   try { msg = JSON.parse(await request.text()); } catch { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
-  let cached;
-  const load = async () => (cached ??= await loadStored(env));
+  const cache = new Map();
+  const load = async (selector) => {
+    const k = selector || '';
+    if (!cache.has(k)) cache.set(k, await loadView(env, selector));
+    return cache.get(k);
+  };
   const now = nowSeconds();
   if (Array.isArray(msg)) {
     const out = [];
@@ -106,18 +115,56 @@ export default {
 };
 
 // SQLite-backed Durable Object (the only kind on the Workers Free plan). Key-value API:
-// each put is billed as one row written.
+// each put is billed as one row written. Read-modify-write is safe here: storage calls hold the
+// object's input gate, so two uploads (two devices) never interleave.
+const charKey = (id) => `char:${id}`;
+
 export class ContextStore {
   constructor(ctx, env) {
     this.storage = ctx.storage;
+    this.migrated = false;
+  }
+
+  // Before D24 everything was one key `state` = { snapshot, history, receivedAt }. Move it once.
+  async migrate() {
+    if (this.migrated) return;
+    const legacy = await this.storage.get('state');
+    if (legacy && legacy.snapshot && legacy.snapshot.character) {
+      const id = characterId(legacy.snapshot.character);
+      if (id) {
+        const index = (await this.storage.get('index')) ?? { characters: {} };
+        const existing = await this.storage.get(charKey(id));
+        const { stored, accepted } = existing
+          ? mergeCharacter(existing, { ...legacy, id })
+          : { stored: { snapshot: legacy.snapshot, history: legacy.history || [], receivedAt: legacy.receivedAt }, accepted: true };
+        await this.storage.put(charKey(id), stored);
+        if (accepted) { index.characters[id] = characterMeta(id, stored); await this.storage.put('index', index); }
+      }
+    }
+    if (legacy !== undefined) await this.storage.delete('state');
+    this.migrated = true;
   }
 
   async fetch(request) {
-    const path = new URL(request.url).pathname;
-    if (path === '/get') return json((await this.storage.get('state')) ?? null);
-    if (path === '/put' && request.method === 'POST') {
-      await this.storage.put('state', await request.json());
-      return json({ ok: true });
+    const url = new URL(request.url);
+    await this.migrate();
+    if (url.pathname === '/get') {
+      const index = (await this.storage.get('index')) ?? { characters: {} };
+      const sel = selectCharacter(index, url.searchParams.get('character'));
+      const stored = sel.id ? ((await this.storage.get(charKey(sel.id))) ?? null) : null;
+      return json({ stored, characters: Object.values(index.characters), selected: sel.id ?? null, defaultId: sel.defaultId, error: sel.error ?? null });
+    }
+    if (url.pathname === '/put' && request.method === 'POST') {
+      const up = await request.json();
+      const prev = (await this.storage.get(charKey(up.id))) ?? null;
+      const { stored, accepted } = mergeCharacter(prev, up);
+      await this.storage.put(charKey(up.id), stored);
+      if (accepted) {
+        const index = (await this.storage.get('index')) ?? { characters: {} };
+        index.characters[up.id] = characterMeta(up.id, stored);
+        await this.storage.put('index', index);
+      }
+      return json({ ok: true, accepted });
     }
     return json({ error: 'not found' }, 404);
   }

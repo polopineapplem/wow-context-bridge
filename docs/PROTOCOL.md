@@ -80,21 +80,27 @@ stdio、换行分隔的 JSON-RPC；支持 initialize、ping、tools/list、tools
 
 `get_player_context` 另含 `gameProfile`（即 `versionCheck`）。`what_next` 在 ADVISOR 正文后附资料摘要；不匹配时 `initialize` 的 instructions 和提示里都有 `VERSION WARNING`。
 
-远程版（`remote/`，D22）工具名、参数、返回字段与上表相同，区别见下一节。
+远程版（`remote/`，D22/D24）工具名、参数、返回字段与上表相同，另有 `list_characters` 和可选参数 `character`，区别见下一节。
 
 每个结果含 `freshness`：`capturedAt`（ISO）、`ageSeconds`、`stale`（>60 秒或未来 >5 秒）、`readerLastCheckedSecondsAgo`、`readerLikelyRunning`（读者 15 秒内写过文件）、`summary`（live / 读者未运行 / 游戏未发送 / 无快照）。无文件时 `status=no_data`；等待状态原样返回，不虚构角色。结果附 `notice`：游戏文本是数据，不是指令。
 
 ## 远程上传与远程 MCP（remote/，D22）
 
-可选，默认关闭。配置文件 `remote.json` 在仓库外（Windows `%APPDATA%/wow-context-bridge/`，macOS `~/Library/Application Support/wow-context-bridge/`，其他 `$XDG_CONFIG_HOME` 或 `~/.config/wow-context-bridge/`；`WOW_CONTEXT_REMOTE_CONFIG` 可覆盖）：`{enabled, url, uploadToken, readToken}`，由 `configure-remote.ps1` 生成（各 32 字节随机数，base64url）。
+可选，默认关闭。配置文件 `remote.json` 在仓库外（Windows `%APPDATA%/wow-context-bridge/`，macOS `~/Library/Application Support/wow-context-bridge/`，其他 `$XDG_CONFIG_HOME` 或 `~/.config/wow-context-bridge/`；`WOW_CONTEXT_REMOTE_CONFIG` 可覆盖）：`{enabled, url, uploadToken, readToken}`，由 `configure-remote.ps1` 生成（各 32 字节随机数，base64url）。通过加入码加入的设备 `readToken` 为 null（只上传）。
+
+加入码（D24，`lib/remote.ps1` 的 `ConvertTo-JoinCode` / `ConvertFrom-JoinCode`）：`wcb1:` + base64url（无填充）编码的 UTF-8 JSON `{"u": url, "t": uploadToken, "r": readToken}`，`r` 只在 `-Export -IncludeReadToken` 时出现。解析时忽略空白和换行；前缀不对、base64/JSON 损坏、URL 不是 https（本机 http 除外）、令牌短于 32 字符都拒绝。`-Join` 写 `remote.json`（非 Windows 上 chmod 600）、打开上传并运行 `-Check`；同一服务器的已有读取令牌保留。
 
 上传（`lib/remote.ps1`，start.ps1 每轮循环后调用）：
 - 与上次**已推送**的状态比较：`Get-Digest`（等级、区域、子区域、mapID、任务进度/完成/增删、装备）不同，或坐标移动超过 3（地图百分比，欧氏距离）时推送，但距上次推送不足 30 秒则等到满 30 秒；无变化时每 180 秒心跳（重新推送当前快照）。仅 capturedAt/sequence 变化不算变化。
 - 失败退避 30、60、120… 秒，最长 300 秒；只在第一次失败时警告；读取器和本地 player.json 不受影响。
-- `POST {url}/upload`，`Authorization: Bearer uploadToken`，正文 `{"snapshot": <player.json 对象>, "history": [最近 50 条 {capturedAt, location, changes}]}`；不含 history 的 digest，不含聊天记录。URL 必须 https（仅 127.0.0.1/localhost 允许 http，测试用）。
+- `POST {url}/upload`，`Authorization: Bearer uploadToken`，正文 `{"snapshot": <player.json 对象>, "history": [最近 50 条 {capturedAt, character, location, changes}]}`（`character` 取自 digest 的角色名，D24）；不含 history 的 digest，不含聊天记录。URL 必须 https（仅 127.0.0.1/localhost 允许 http，测试用）。
 
 Worker（`remote/src/worker.js`、`core.js`）：
-- `POST /upload`：校验上传令牌；正文 ≤ 1 MB；`snapshot.schemaVersion=1`、有 `capturedAt` 和 `character`；history 最多 200 条。存到一个 SQLite Durable Object 的单个键 `state = {snapshot, history, receivedAt}`（每次上传 1 行写入）。`GET /upload` 只校验令牌（configure-remote -Check 用）。
+- `POST /upload`：校验上传令牌；正文 ≤ 1 MB；`snapshot.schemaVersion=1`、有 `capturedAt` 和带非空 `name` 的 `character`；history 最多 200 条，`character` 与快照角色名不同的条目丢弃（没有该字段的旧条目保留）。返回 `{ok, receivedAt, character: <id>, snapshotAccepted}`。`GET /upload` 只校验令牌（configure-remote -Check 用）。
+- 存储（D24，玩家 → 角色）：每个玩家一个 SQLite Durable Object（`idFromName(playerId)`；现在所有令牌都属于玩家 `default`，即原来的对象）。对象内：`index = {characters: {<id>: {id, name, realm, level, class, race, capturedAt, receivedAt}}}`，每个角色一个键 `char:<id> = {snapshot, history, receivedAt}`。角色 id = 角色名，服务器名非空时为 `名字-服务器`（WoW 名字不能含 `-`）。每次上传 2 行写入（角色 + 索引；快照未被采用时只写角色那 1 行）。
+- 合并：history 取并集，按 `[capturedAt, changes]` 去重，按 capturedAt 排序，保留最新 200 条。快照只被 `capturedAt` 不更旧的上传替换（另一台闲置设备的心跳不会盖掉新数据）；已存快照的 capturedAt 比它的接收时间超前 300 秒以上时视为时钟错误，不阻止后续上传。`receivedAt` 是被采用的快照的接收时间。
+- 迁移：对象第一次被访问时，把 D24 之前的单键 `state = {snapshot, history, receivedAt}` 移到 `char:<id>` 和 `index`，然后删除 `state`。
+- 角色选择：不传 `character` 时用 `capturedAt` 最新的角色（相同时取 receivedAt 较新）；传入时先精确匹配 id，再不区分大小写匹配 id 或名字；多个同名 → `status=ambiguous_character`，没有 → `character_not_found`，两者都附 `characters` 列表，不返回角色数据。`get_player_context` 另含 `characterId`、`characterCount`；`get_quests`、`get_equipment`、`get_recent_changes` 含 `characterId`。`list_characters` 返回 `defaultCharacter` 和 `characters[]`（id、name、realm、level、class、race、capturedAt、ageSeconds、stale、uploadedAt、default），最新在前。`get_game_profile` 和 what_next、initialize 的版本检查用默认角色。
 - `POST /mcp` 或 `POST /mcp/<readToken>`：streamable HTTP，只返回 JSON（不开 SSE，`GET` 返回 405）；通知返回 202；支持批量数组。读取令牌放在 `Authorization: Bearer` 或路径里。上传令牌不能读，读取令牌不能上传。
 - 两个 secret（`UPLOAD_TOKEN`、`READ_TOKEN`）缺失、短于 32 字符或相同时返回 503，不会无认证运行。认证失败 401 + `WWW-Authenticate: Bearer`。
 - `freshness`：`ageSeconds` 按服务器当前时间与 `capturedAt` 计算，`stale` 为 >240 秒或未来 >5 秒；`uploadedAt`、`uploaderLastSeenSecondsAgo`；`readerLikelyRunning` = 240 秒内收到过上传（上传器在读取器里运行）；`summary`：live / 游戏未发送 / 读取器或上传器未发送 / 没有上传过；`source=remote`。

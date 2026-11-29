@@ -67,3 +67,11 @@ AI 读取：每次工具调用约 1 个 Worker 请求 + 1 个 DO 请求，几百
 - 本地：`lib/remote.ps1`（推送策略）在 `start.ps1` 里运行；`configure-remote.ps1`（+ `.bat`/`.command`）生成仓库外的 `remote.json`、可选调用 `wrangler secret put`、`-Check` 测试两把令牌；`check-setup` 显示上传开关（不联网）。
 - 部署、登录 Cloudflare、添加 Claude 连接器由用户执行（`INSTALL.md`“Optional: Claude on the web and phone”）。
 - ChatGPT 仍不可用（Plus 无自定义 MCP；需要 OAuth）。若以后用户换到支持的方案，可在 Worker 上增加 OAuth，另立任务。
+
+## 多设备（D24，2026-11-28）
+
+一个玩家（所有者）在 Mac 和 Windows 上玩，都上传到同一个 Worker：
+- 新设备不装 Node.js/wrangler、不登录 Cloudflare：第一台设备 `configure-remote -Export` 打印加入码（`wcb1:` + base64url，含地址和上传令牌；`-IncludeReadToken` 才含读取令牌），新设备 `configure-remote -Join <加入码>`（或无参数运行后粘贴）。加入码只在 `-Export` 时打印。
+- Worker 按 玩家 → 角色 存储（角色 id = 名字或 `名字-服务器`），服务器端合并、去重 history（上限 200）；旧快照不会盖掉新快照。工具默认用数据最新的角色，`list_characters` 和 `character` 参数选其他角色。连接器地址（`/mcp/<读取令牌>`）和 Bearer 请求头不变。
+- 写入量：每次上传 2 行（角色 + 索引）。最坏每天约 5,800 行写入（两台设备同时一直推送也约 11,500 行），仍远低于每天 10 万行。
+- 多用户（以后，未做）：把令牌映射到各自的玩家 id，每个玩家一个 Durable Object；现有数据就是玩家 `default`，不需要迁移。还需要每个玩家自己的令牌和读取范围，另立任务。

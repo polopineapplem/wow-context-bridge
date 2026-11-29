@@ -2,6 +2,14 @@
 
 ## 当前状态（每次会话结束时重写本节）
 
+更新：2026-11-28（第六次会话，Mac，T22 多设备，D24）。
+
+- **T22（D24）完成代码与部署**：一个玩家在 Mac 和 Windows 上都上传到同一个 Worker。
+  - 加入码：第一台设备 `configure-remote -Export` 打印 `wcb1:` + base64url（地址 + 上传令牌；`-IncludeReadToken` 才带读取令牌）。新设备 `configure-remote -Join <码>`，或双击 configure-remote 后粘贴（`.bat`/`.command` 只给 `-Join` 时也会提示）。它写 remote.json（chmod 600）、打开上传、跑 -Check（没有读取令牌时跳过读取检查）。新设备不需要 Node/wrangler/Cloudflare 登录。没有读取令牌的设备拒绝 `-SetSecrets`。check-setup 显示 “upload only”。
+  - Worker 0.5.0：玩家 → 角色（DO `idFromName('default')` 不变；`index` + `char:<名字[-服务器]>`）；服务器端 history 并集去重、上限 200；旧快照不覆盖新快照；D22 单键 `state` 第一次访问时迁移。工具加可选 `character`，新增 `list_characters`，默认 capturedAt 最新的角色。连接器 URL `/mcp/<读取令牌>` 和 Bearer 不变。上传的 history 条目带 `character`。
+- **验证**：模拟全部通过（node 19、remote-push 43、check-setup、reader、mcp、install-mcp）。实机：Mac 上 `npx wrangler@4 deploy` 成功（未改 secret、未换令牌），`-Check` 两项 PASS，旧数据迁移成功，托管 get_player_context（路径令牌和 Bearer）返回角色、list_characters 1 个；运行中的读取器心跳被新代码接受。游戏没开，数据 stale（约 4 小时），没有验证 live。
+- **下一步（用户）**：在 Mac 上 `./configure-remote.command -Export`，在 Windows 游戏电脑 `git pull` 后 `configure-remote.bat -Join <码>`，再开 start.bat；开游戏玩一会儿，问 AI “有哪些角色？”、“下一步做什么”，确认数据年龄 < 4 分钟。然后 T22/T16 验收。多用户（T23）以后再做。
+
 更新：2026-11-27（第五次会话，Mac，T19 版本资料；之后实机部署了 T16 的 Worker）。
 
 - **T16 已实机部署（Cloudflare，真实网络，游戏没开）**：用户登录 wrangler 后，`npm run deploy` 成功；`configure-remote -SetSecrets -Check` 两项 PASS（新 workers.dev 地址约 2 分钟后 HTTPS 才可用，已写进 INSTALL）；重启 start.command 显示 `Remote upload ON` 并发送首份快照；远程读到数据并标为 game not sending。详情见 VALIDATION “实机部署”。地址和令牌只在用户机器的 remote.json 里。

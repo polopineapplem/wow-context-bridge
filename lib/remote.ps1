@@ -90,7 +90,12 @@ function Get-UploadHistory([string]$historyPath,[int]$limit=$RemoteHistoryEntrie
   if ($lines.Count -gt $limit) { $lines=$lines[($lines.Count-$limit)..($lines.Count-1)] }
   $out=@()
   foreach ($l in $lines) {
-    try { $e=$l | ConvertFrom-Json; $out+=[pscustomobject]@{capturedAt=$e.capturedAt;location=$e.location;changes=@($e.changes)} } catch { }
+    try {
+      $e=$l | ConvertFrom-Json
+      # character: lets the Worker drop entries of another character from the same device (D24).
+      $name=$null; if ($e.digest) { $name=$e.digest.name }
+      $out+=[pscustomobject]@{capturedAt=$e.capturedAt;character=$name;location=$e.location;changes=@($e.changes)}
+    } catch { }
   }
   return ,$out
 }
@@ -98,6 +103,36 @@ function Get-UploadHistory([string]$historyPath,[int]$limit=$RemoteHistoryEntrie
 function Get-UploadBody($s,[string]$historyPath) {
   $hist=Get-UploadHistory $historyPath  # assign first: the function returns the array as one object
   return ([pscustomobject]@{snapshot=$s;history=$hist} | ConvertTo-Json -Depth 40 -Compress)
+}
+
+# ---------- Join code (D24): set up another device of the same player ----------
+# Format: 'wcb1:' + base64url(UTF-8 JSON {"u": url, "t": uploadToken, "r": readToken (optional)}).
+$JoinCodePrefix='wcb1:'
+
+function ConvertTo-Base64Url([byte[]]$bytes) { return ([Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')) }
+
+function ConvertTo-JoinCode($c,[bool]$includeReadToken=$false) {
+  $o=[ordered]@{u=([string]$c.url).TrimEnd('/');t=[string]$c.uploadToken}
+  if ($includeReadToken -and $c.readToken) { $o.r=[string]$c.readToken }
+  $jsonText=([pscustomobject]$o | ConvertTo-Json -Compress)
+  return ($JoinCodePrefix+(ConvertTo-Base64Url ((New-Object Text.UTF8Encoding($false)).GetBytes($jsonText))))
+}
+
+# Returns @{url; uploadToken; readToken ($null if absent)}; throws a readable message for a bad code.
+function ConvertFrom-JoinCode([string]$code) {
+  $code=([string]$code) -replace '\s',''
+  if (!$code.StartsWith($JoinCodePrefix)) { throw "Not a join code (it should start with $JoinCodePrefix). On the first device run: configure-remote -Export" }
+  $b=$code.Substring($JoinCodePrefix.Length).Replace('-','+').Replace('_','/')
+  switch ($b.Length % 4) { 2 { $b+='==' } 3 { $b+='=' } 1 { throw 'Join code is incomplete (copy the whole line).' } }
+  try { $o=(New-Object Text.UTF8Encoding($false)).GetString([Convert]::FromBase64String($b)) | ConvertFrom-Json }
+  catch { throw 'Join code is damaged (copy the whole line again).' }
+  $url=[string]$o.u; $up=[string]$o.t; $read=$null
+  if ($o.r) { $read=[string]$o.r }
+  $err=Test-RemoteUrl $url
+  if ($err) { throw "Join code has a bad server address: $err" }
+  if ($up.Length -lt 32) { throw 'Join code has no valid upload token.' }
+  if ($null -ne $read -and $read.Length -lt 32) { throw 'Join code has an invalid read token.' }
+  return [pscustomobject]@{url=$url;uploadToken=$up;readToken=$read}
 }
 
 function Enable-Tls12 {

@@ -107,6 +107,14 @@ PowerShell 5.1：只做了代码审查。已加 `Remove-TypeData System.Array` �
 
 T21（同日，模拟）：`node --test remote/test/*.test.mjs` 13 项通过。新增两项：远程打包的资料与 config/game-profile.json 相同、版本检查（unknown/match/build_differs/mismatch）、initialize 与 what_next 的警告；以及用同一快照分别运行 mcp-server.ps1 和 Worker 代码，`versionCheck` 与 what_next 全文逐字一致（三种 client）。没有部署到 Cloudflare。
 
+## 2026-11-28 多设备：加入码 + 按角色存储（T22 / D24）
+
+模拟（PowerShell 7.7.0、Node 26，macOS）：`node --test remote/test/*.test.mjs` 19 项（新增：角色分开存储与默认角色、同名不同服务器、两台设备 history 合并去重和 200 上限、旧快照不覆盖新快照、未来时间戳不阻塞、别的角色的 history 条目丢弃、D22 单键 `state` 迁移；e2e 新增 -Export → -Join（chmod 600、不回显加入码）、无参数粘贴加入码、坏加入码失败、第二台设备上传另一个角色后 list_characters 两个且默认最新）；`tests/test-remote-push.ps1` 43 项（加入码往返、空白/换行、损坏/截断/http/短令牌拒绝、history 带角色名）；test_check_setup（加入的设备显示 upload only、不显示令牌）、test-reader、test_mcp、test_install_mcp 通过。test_addon 未跑（插件未改）。
+
+实机（Cloudflare，真实网络，游戏没开）：在 Mac 上 `npx wrangler@4 deploy`（4.169.0）成功，没有改 secret、没有换令牌；`configure-remote -Check` 两项 PASS，显示 `characters on the server: 1`；旧的单键数据在第一次访问时迁移成功：托管 `/mcp/<读取令牌>` 和 Bearer 请求头两种方式的 `get_player_context` 都返回同一个角色（23 级，31 个任务），`list_characters` 1 个、为默认；部署后正在运行的旧版读取器的心跳被新代码接受（uploadedAt 更新），重复上传的 50 条 history 没有产生重复。数据约 4 小时前（游戏没开），所以是 stale，不是 live。
+
+未验证：真实第二台设备（Windows）用加入码加入和上传；`.bat` 的 `-Join` 粘贴提示（没有 Windows 可测）；Windows PowerShell 5.1；两台设备同时游玩；ChatGPT 实际调用 `list_characters`/`character`。
+
 ## 尚未覆盖
 
 - 多次角色切换、长时间运行、断电、重启和文件轮转压力。

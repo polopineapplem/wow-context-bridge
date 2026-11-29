@@ -111,5 +111,21 @@ snap['freshness'] = {'checkedAt': '2026-01-01T00:00:00+00:00'}
 player.write_text(json.dumps(snap, ensure_ascii=False), encoding='utf-8')
 code, st, _ = run_check()
 check(code == 1 and st['reader'] == 'FAIL', 'stopped reader is a failure')
+
+# ---------- remote upload line (D22/D24): local config only, no network ----------
+def remote_detail():
+    _, st, data = run_check()
+    return st['remote upload'], next(r['detail'] for r in data['results'] if r['step'] == 'remote upload')
+
+status, detail = remote_detail()
+check(status == 'PASS' and detail.startswith('Off'), 'no remote.json: upload off')
+cfg = pathlib.Path(os.environ['WOW_CONTEXT_REMOTE_CONFIG'])
+cfg.write_text(json.dumps({'enabled': True, 'url': 'https://example.invalid', 'uploadToken': 'u' * 43, 'readToken': None}), encoding='utf-8')
+status, detail = remote_detail()
+check(status == 'PASS' and 'example.invalid' in detail and 'upload only' in detail and 'u' * 43 not in detail, 'joined device (no read token): upload on, token not shown')
+cfg.write_text(json.dumps({'enabled': True, 'url': 'https://example.invalid', 'uploadToken': 'u' * 43, 'readToken': 'r' * 43}), encoding='utf-8')
+status, detail = remote_detail()
+check(status == 'PASS' and 'upload only' not in detail, 'first device (both tokens): upload on')
+cfg.unlink()
 print('Fixture tests only; no real game or client config was touched.')
 shutil.rmtree(tmp)

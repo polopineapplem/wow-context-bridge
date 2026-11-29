@@ -68,7 +68,25 @@ What you need: a free [Cloudflare](https://dash.cloudflare.com/sign-up) account 
    - Otherwise set the URL to `https://…workers.dev/mcp/<read key>`.
 6. Ask Claude: "What should this character do next?" Data older than 4 minutes is marked stale.
 
-**What is uploaded:** the same data as `player.json`, plus your last 50 recorded changes. Never the chat log. Anyone who has the read key, or the URL that contains it, can read your character, so keep both private. If one leaks, run `configure-remote -NewTokens -SetSecrets` and add the connector again.
+### Adding another device (Mac and Windows, same server)
+
+Play on more than one computer? Every device can upload to the same server. The new device needs this folder, PowerShell (built into Windows; PowerShell 7 on macOS) and the game. It does **not** need Node.js, wrangler or a Cloudflare login.
+
+1. On the device that is already set up, print a join code:
+   - Windows: `configure-remote.bat -Export`
+   - macOS: `./configure-remote.command -Export`
+
+   It prints one line that starts with `wcb1:`. It contains the server address and the upload key, but not the read key. Treat it like a password: anyone who has it can upload to your server. Add `-IncludeReadToken` only if the new device should also show the connector settings.
+2. On the new device, in its copy of this folder:
+   - Windows: `configure-remote.bat -Join <code>`
+   - macOS: `./configure-remote.command -Join <code>`
+
+   Or double-click `configure-remote` and paste the code when asked. It saves `remote.json` in your user folder, turns upload on and tests it. `PASS upload token accepted` means it works. `SKIP read check` is expected when the code has no read key.
+3. Start `start.bat` / `start.command` on the new device.
+
+The server keeps each character separately, by name and realm, and merges the change history from all your devices. The AI uses the character with the newest data by default. Ask for another one by name, or ask "which characters do you have?" (`list_characters`). The connector stays the same: you don't add it again.
+
+**What is uploaded:** the same data as `player.json`, plus your last 50 recorded changes. Never the chat log. The server keeps the newest snapshot and up to 200 changes per character. Anyone who has the read key, or the URL that contains it, can read your character, so keep both private. If one leaks, run `configure-remote -NewTokens -SetSecrets` and add the connector again.
 
 **Turning it off:** `configure-remote.bat -Disable` (or `./configure-remote.command -Disable`), then restart the reader. To delete the server and its data, run `npx wrangler@4 delete` in the `remote` folder.
 

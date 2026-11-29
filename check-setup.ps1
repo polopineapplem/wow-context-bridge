@@ -123,7 +123,10 @@ if ($configured -eq 0) { Add-Result 'ai client' 'FAIL' 'No AI client is configur
 # 8. Optional remote upload (T16, D22). Reads the local config only; no network.
 try {
   $rc=Read-RemoteConfig
-  if ($rc) { Add-Result 'remote upload' 'PASS' "On: $(([Uri]$rc.url).Host). Test the Worker with configure-remote -Check." '' }
+  if ($rc) {
+    $role=''; if (!$rc.readToken) { $role=' (upload only; joined from another device)' }
+    Add-Result 'remote upload' 'PASS' "On: $(([Uri]$rc.url).Host)$role. Test the Worker with configure-remote -Check." ''
+  }
   else { Add-Result 'remote upload' 'PASS' 'Off (default). Only needed for claude.ai web/mobile.' '' }
 } catch { Add-Result 'remote upload' 'WARN' $_.Exception.Message 'Run configure-remote again, or configure-remote -Disable.' }
 

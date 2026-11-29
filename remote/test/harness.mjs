@@ -6,21 +6,33 @@ import worker, { ContextStore } from '../src/worker.js';
 export const UPLOAD_TOKEN = 'test-upload-token-0123456789abcdefghijklmnop';
 export const READ_TOKEN = 'test-read-token-0123456789abcdefghijklmnopqrs';
 
-export function makeEnv(overrides = {}) {
+function makeStorage() {
   const data = new Map();
   const storage = {
     async get(k) { return data.has(k) ? structuredClone(data.get(k)) : undefined; },
     async put(k, v) { data.set(k, structuredClone(v)); storage.writes++; },
+    async delete(k) { return data.delete(k); },
+    keys: () => [...data.keys()],
     writes: 0,
   };
-  const instance = new ContextStore({ storage }, {});
+  return storage;
+}
+
+// One in-memory Durable Object per name, like idFromName(). env.storage is the 'default' player's.
+export function makeEnv(overrides = {}) {
+  const objects = new Map();
+  const object = (id) => {
+    if (!objects.has(id)) { const storage = makeStorage(); objects.set(id, { storage, instance: new ContextStore({ storage }, {}) }); }
+    return objects.get(id);
+  };
   const env = {
     UPLOAD_TOKEN, READ_TOKEN,
     CONTEXT: {
       idFromName: (n) => `id:${n}`,
-      get: () => ({ fetch: (input, init) => instance.fetch(new Request(input, init)) }),
+      get: (id) => ({ fetch: (input, init) => object(id).instance.fetch(new Request(input, init)) }),
     },
-    storage,
+    storage: object('id:default').storage,
+    objectIds: () => [...objects.keys()],
     ...overrides,
   };
   return env;

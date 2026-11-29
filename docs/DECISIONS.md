@@ -144,3 +144,13 @@ macOS 实机测试中，Claude Desktop 启动的 `pwsh mcp-server.ps1` 报 “Ac
 - 不选：把事实写进 ADVISOR.md（版本数据和提示规则混在一起，难以按版本替换）；运行时联网查询（违反只读/本地原则，也不可审计）。
 - 事实只用自己的话总结并附来源、日期和置信度；不复制攻略原文。
 - 远程 Worker（D22）同样支持：资料在部署时由 `sync-advisor.mjs` 打包进 Worker，不在运行时从 GitHub 读取（保持无外部依赖、可审计）；代价是改资料后需要重新部署。
+
+## D24 — 2026-11-28 — 一个玩家多台设备：加入码 + Worker 按角色存储
+
+用户（ChatGPT Plus，经 `/mcp/<读取令牌>`、无认证连接）要最简单的设置：一个人在 Mac 和 Windows 上玩，都上传到同一个 Worker。多用户给朋友用是以后的阶段，但数据模型不能挡住它。
+- 加入码：`configure-remote -Export` 打印 `wcb1:` + base64url(JSON {u, t, r?})；默认只含地址和上传令牌（新设备只需上传，最小权限），`-IncludeReadToken` 才带读取令牌。`-Join <码>`（或无参数运行后粘贴；`.bat`/`.command` 在只给 `-Join` 时也会提示粘贴）写 remote.json（chmod 600）、打开上传、运行 `-Check`（无读取令牌时跳过读取检查）。新设备不需要 Node.js、wrangler、Cloudflare 登录。加入码只在用户要求（-Export）时打印。没有读取令牌的设备拒绝 `-SetSecrets`，防止把空令牌写到 Worker。
+- Worker 数据模型改为 玩家 → 角色：每个玩家一个 Durable Object（现在只有 `default`，就是原来的对象，`idFromName('default')` 不变），对象内 `index` + 每个角色 `char:<名字[-服务器]>`。D22 的单键 `state` 在第一次访问时迁移。以后加用户只需把令牌映射到新的玩家 id，不用迁移数据。
+- 服务器端合并：history 并集去重（capturedAt + changes）、上限 200；快照只被不更旧的 capturedAt 替换，避免闲置设备的心跳用旧快照覆盖另一台设备的新数据（明显来自未来的时间戳不阻塞）。上传的 history 条目带 `character`，同一设备切换角色时，别的角色的条目被丢弃。
+- 默认角色是 capturedAt 最新的那个（即“最近上传的数据”；不按最后一次 HTTP 上传，因为闲置设备的心跳会让默认角色来回跳）。`get_player_context` 等加可选 `character`，新增 `list_characters`。连接器 URL 和 Bearer 请求头不变。
+- 不选：每台设备一个 Durable Object（AI 需要知道设备，合并更难）；在 Worker 里按请求合并而不是在 Durable Object 里（两台设备并发上传会丢数据；Durable Object 的输入门保证读改写不交错）；本次不做多用户令牌。
+- 代价：每次上传 2 行写入（原来 1 行），仍远低于免费额度。本地 `mcp-server.ps1` 只读一个 player.json，没有 `list_characters`。

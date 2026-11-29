@@ -1,6 +1,6 @@
 # 任务看板
 
-最后更新：2026-11-27（T16 实施、T19/T21 版本资料会话）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
+最后更新：2026-11-28（T22 多设备加入码、Worker 按角色存储）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
 
 MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Codex 也可）能读取**最新**的角色信息，并回答“这个角色下一步做什么”。轻量、本地存储优先，之后再扩展。
 
@@ -33,6 +33,8 @@ MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Co
 | T19 | 顾问按 Forever 版本回答（D23） | done（模拟） | 调研 Forever 并写入 `config/game-profile.json`（事实带来源、置信度、冲突、未验证项）；MCP `get_game_profile`、`gameProfile` 版本检查、`what_next` 附资料摘要；版本/接口不一致时警告；test_mcp 覆盖。实机待做：新提示下真实 AI 回答是否标注“通用经验”“不确定” |
 | T20 | 版本资料随补丁更新 | todo | Forever 每次补丁/热修后按 docs/GAME_PROFILE.md 复查 facts、phase、verifiedBuilds；团队副本开放（报道 2026-12-09）后更新 phase；补查升级速度、随机副本查找器、骑术价格 |
 | T21 | 远程 Worker 支持版本资料 | done（模拟） | `remote/` 有 `get_game_profile`、`gameProfile` 版本检查、what_next 资料摘要和 initialize 警告；资料由 sync 脚本打包进 advisor.js；worker 测试覆盖，并与 mcp-server.ps1 的输出逐字对比。未部署（随 T16 部署一起生效） |
+| T22 | 一个玩家多台设备（D24） | doing（模拟全部通过；Worker 已重新部署，-Check 通过，旧数据迁移成功，见 VALIDATION 2026-11-28；待真实 Windows 设备用加入码加入） | `configure-remote -Export` 打印 `wcb1:` 加入码，新设备 `-Join` 写 remote.json（600）、打开上传、-Check，不需要 Node/wrangler/Cloudflare 登录；Worker 按 玩家 → 角色存储，服务器端合并去重 history（上限 200）；`list_characters` 与 `character` 参数；连接器 URL 与 Bearer 不变。实机验收：Windows 加入后上传，list_characters 看到两台设备的数据，默认是最新角色 |
+| T23 | 多用户托管（给朋友用） | todo | 以后阶段：每个用户自己的上传/读取令牌映射到各自的玩家 id（各一个 Durable Object）；现有数据为玩家 `default`，不迁移；令牌管理与撤销方案先定 |
 | T9 | 日志量与恢复 | todo | 量化填充开销、落盘延迟、磁盘增长；I/O 异常恢复；同尺寸日志替换识别；不自动删除聊天日志 |
 
 ## 已完成
