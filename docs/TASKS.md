@@ -34,7 +34,7 @@ MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Co
 | T20 | 版本资料随补丁更新 | todo | Forever 每次补丁/热修后按 docs/GAME_PROFILE.md 复查 facts、phase、verifiedBuilds；团队副本开放（报道 2026-12-09）后更新 phase；补查升级速度、随机副本查找器、骑术价格 |
 | T21 | 远程 Worker 支持版本资料 | done（模拟） | `remote/` 有 `get_game_profile`、`gameProfile` 版本检查、what_next 资料摘要和 initialize 警告；资料由 sync 脚本打包进 advisor.js；worker 测试覆盖，并与 mcp-server.ps1 的输出逐字对比。未部署（随 T16 部署一起生效） |
 | T22 | 一个玩家多台设备（D24） | doing（模拟全部通过；Worker 已重新部署，-Check 通过，旧数据迁移成功，见 VALIDATION 2026-11-28；待真实 Windows 设备用加入码加入） | `configure-remote -Export` 打印 `wcb1:` 加入码，新设备 `-Join` 写 remote.json（600）、打开上传、-Check，不需要 Node/wrangler/Cloudflare 登录；Worker 按 玩家 → 角色存储，服务器端合并去重 history（上限 200）；`list_characters` 与 `character` 参数；连接器 URL 与 Bearer 不变。实机验收：Windows 加入后上传，list_characters 看到两台设备的数据，默认是最新角色 |
-| T23 | 多用户托管（给朋友用） | todo | 以后阶段：每个用户自己的上传/读取令牌映射到各自的玩家 id（各一个 Durable Object）；现有数据为玩家 `default`，不迁移；令牌管理与撤销方案先定 |
+| T23 | 多用户托管（给朋友用） | todo（D25：暂不做，用户主要自己用） | 以后阶段（若做，按 D25 的网页设置方案）：每个用户自己的上传/读取令牌映射到各自的玩家 id（各一个 Durable Object）；现有数据为玩家 `default`，不迁移；令牌管理与撤销方案先定 |
 | T9 | 日志量与恢复 | todo | 量化填充开销、落盘延迟、磁盘增长；I/O 异常恢复；同尺寸日志替换识别；不自动删除聊天日志 |
 
 ## 已完成

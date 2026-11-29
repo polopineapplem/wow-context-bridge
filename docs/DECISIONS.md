@@ -154,3 +154,9 @@ macOS 实机测试中，Claude Desktop 启动的 `pwsh mcp-server.ps1` 报 “Ac
 - 默认角色是 capturedAt 最新的那个（即“最近上传的数据”；不按最后一次 HTTP 上传，因为闲置设备的心跳会让默认角色来回跳）。`get_player_context` 等加可选 `character`，新增 `list_characters`。连接器 URL 和 Bearer 请求头不变。
 - 不选：每台设备一个 Durable Object（AI 需要知道设备，合并更难）；在 Worker 里按请求合并而不是在 Durable Object 里（两台设备并发上传会丢数据；Durable Object 的输入门保证读改写不交错）；本次不做多用户令牌。
 - 代价：每次上传 2 行写入（原来 1 行），仍远低于免费额度。本地 `mcp-server.ps1` 只读一个 player.json，没有 `list_characters`。
+
+## D25 — 2026-11-28 — 网页设置门户暂不做；保持免费、单用户
+
+讨论了给非技术用户的最简流程：在同一个 Cloudflare Worker 上做网页（邀请链接、按系统下载已配置好的 zip、连接器复制按钮、实时状态页、管理页），不做桌面 App（签名、重写成本高）。网页替代不了本机读取器（浏览器读不到聊天日志、装不了插件），所以下载一步省不掉；Mac 的 Gatekeeper 和 PowerShell 7 仍是主要门槛。
+
+用户决定：先免费、主要自己用，可能不分享给朋友。因此不做网页门户和多用户（T23 保持 todo），继续用 `workers.dev` 地址，不买域名。自己的多台设备用 D24 的加入码。以后要分享时按上面的方案做：同一个 Worker 提供页面（静态资源 + 动态路由），令牌注册表存哈希，邀请链接可过期/撤销；朋友在中国大陆时再考虑自定义域名（`workers.dev` 在大陆常打不开）。
