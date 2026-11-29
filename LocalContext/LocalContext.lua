@@ -71,7 +71,8 @@ local function sorted(map,limit)
   while #out>limit do out[#out]=nil end
   return out
 end
-local probeResult
+local probeResult,probeSends=nil,0
+local PROBE_SENDS=4  -- probe results ride along with this many snapshots, then are dropped
 local function snapshot()
   local name,surname=UnitName('player')
   if surname and surname~='' then name=name..' '..surname end
@@ -234,11 +235,12 @@ local function snapshot()
     local active=api('GetActiveTalentGroup') and GetActiveTalentGroup() or nil
     s.talents={tabs=tabs,pointsSpent=total,unspent=type(unspent)=='number' and unspent or nil,groups=groups,activeGroup=active}
   end)
-  if probeResult then s.probe=probeResult end
+  if probeResult and probeSends>0 then s.probe=probeResult; probeSends=probeSends-1 end
   return s
 end
--- /lcb probe (D26): read-only survey of which APIs this Forever client has and what they return.
--- Included in this session's snapshots (the reader saves it as probe.json). Calls only getters.
+-- API probe (D26, D27): read-only survey of which APIs this Forever client has and what they return.
+-- Runs automatically once per login (out of combat); /lcb probe runs it again. Sent with the next
+-- few snapshots; the reader saves it as probe.json. Calls only getters.
 local function sample(...)
   local out={_array=true,n=select('#',...)}
   for i=1,out.n do
@@ -309,15 +311,26 @@ local function runProbe()
   r.capturedAt=time()
   return r
 end
+local function doProbe()
+  local ok,res=pcall(runProbe)
+  probeResult=ok and res or {error=tostring(res)}
+  probeSends=PROBE_SENDS
+end
+local probedThisLogin=false
+local function autoProbe()
+  if probedThisLogin then return end
+  if InCombatLockdown() then C_Timer.After(15,autoProbe); return end
+  probedThisLogin=true
+  doProbe()
+end
 SLASH_LOCALCONTEXT1='/lcb'
 SlashCmdList=SlashCmdList or {}
 SlashCmdList.LOCALCONTEXT=function(msg)
   if tostring(msg):lower():match('probe') then
-    local ok,res=pcall(runProbe)
-    probeResult=ok and res or {error=tostring(res)}
-    print('LocalContext: API probe recorded (read-only). It is sent with the next snapshots until /reload; the reader saves it as probe.json.')
+    doProbe()
+    print('LocalContext: API probe recorded again (read-only); the reader saves it as probe.json.')
   else
-    print('LocalContext: /lcb probe  - record which game APIs this client has (read-only)')
+    print('LocalContext: /lcb probe  - run the API probe again (it already runs once per login; read-only)')
   end
 end
 local function send(line)
@@ -356,6 +369,6 @@ local f=CreateFrame('Frame')
 f:RegisterEvent('PLAYER_ENTERING_WORLD'); f:RegisterEvent('PLAYER_LEAVING_WORLD')
 f:SetScript('OnEvent',function(_,event)
   active=event=='PLAYER_ENTERING_WORLD'
-  if active then C_Timer.After(3,emit) end
+  if active then C_Timer.After(3,emit); C_Timer.After(10,autoProbe) end
 end)
 C_Timer.NewTicker(15,emit)

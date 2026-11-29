@@ -4,9 +4,9 @@
 
 更新：2026-11-29（第七次会话，Mac，T24 插件 0.3.0，D26；同会话前面做了 T22/D24、D25）。
 
-- **T24（D26）**：插件 0.3.0 加只读探测 `/lcb probe`（结果随本会话快照发送，读取器存为 player.json 旁的 `probe.json`）和批次 1：experience（含休息经验）、money、bindLocation、bags 摘要、skills（含专业）、GetProfessions 存在时的 professions、talents（每系点数、未分配、双天赋）。不进 history digest、不触发推送。本地 MCP 和 Worker 的 `get_player_context` 输出同样字段；ADVISOR 加用法。Worker 已重新部署（同时生效 ADVISOR 改动）。
+- **T24（D26、D27）**：插件 0.3.0 加只读接口探测（每次登录约 10 秒后自动跑一次，D27 修正了 D26 的手动触发；结果随之后 4 份快照发送，读取器存为 player.json 旁的 `probe.json`；`/lcb probe` 可再跑）和批次 1：experience（含休息经验）、money、bindLocation、bags 摘要、skills（含专业）、GetProfessions 存在时的 professions、talents（每系点数、未分配、双天赋）。不进 history digest、不触发推送。本地 MCP 和 Worker 的 `get_player_context` 输出同样字段；ADVISOR 加用法。Worker 已重新部署（同时生效 ADVISOR 改动）。
 - **验证**：只有模拟（test_addon、test_mcp、node 20 项含本地/远程逐项对比、remote-push、check-setup、reader）。**插件 0.3.0 还没在真实游戏里加载过**，接口是否存在、天赋返回布局都没确认。
-- **下一步（用户，Mac 或 Windows）**：重开 start.command / start.bat（会更新插件），游戏里 `/reload`，输入 `/lcb probe`，再玩 30 秒以上。然后让 agent 读 probe.json 和 player.json：核对各分区 capabilities/errors、天赋点数、专业等级、背包空格与游戏界面一致，按探测结果修正，再做 T25（批次 2/3）。T22 仍待 Windows 用加入码加入。
+- **下一步（用户，Mac 或 Windows）**：重开 start.command / start.bat（会更新插件；Mac 上本会话已重开），正常登录游戏玩一会儿，不用输入任何命令。然后让 agent 读 probe.json 和 player.json：核对各分区 capabilities/errors、天赋点数、专业等级、背包空格与游戏界面一致，按探测结果修正，再做 T25（批次 2/3）。T22 仍待 Windows 用加入码加入。
 
 更新：2026-11-28（第六次会话，Mac，T22 多设备，D24）。
 

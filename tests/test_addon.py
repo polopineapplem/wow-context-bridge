@@ -43,6 +43,7 @@ lines=list(lua.globals().lines.values())
 payload=''.join(x.split(' ')[-1] for x in lines if x.startswith('LCB1 '))
 s=json.loads(bytes.fromhex(payload))
 assert s['quests'][0]['name']=='北方城堡的火炮'
+assert 'probe' not in s, 'first snapshot goes out before the automatic probe (10 s after login)'
 q1,q2=s['quests']
 assert q1['header']=='贫瘠之地' and q2['header']=='副本', 'quest log header (zone/category) from the client'
 assert q1['level']==21 and 'suggestedGroup' not in q1 and q2['suggestedGroup']==5
@@ -77,7 +78,8 @@ for sec in ['experience', 'money', 'bindLocation', 'bags', 'skills', 'talents']:
     assert s['capabilities'][sec] is False, sec
 assert s['capabilities']['money'] is False and 'money' not in s and 'talents' not in s and 'bags' not in s
 assert s['api']['GetMoney'] is False and s['api']['C_GameRules'] is False
-assert 'probe' not in s
+# The probe ran by itself after login (D27); nobody typed a command.
+assert s['probe']['functions']['GetMoney'] is False and s['probe']['functions']['GetTalentInfo'] is False
 
 # ---------- Batch 1 (D26): experience, money, hearth, bags, skills, talents ----------
 lua.execute('''
@@ -136,8 +138,15 @@ lines={};tick();drain()''')
 s=json.loads(bytes.fromhex(''.join(x.split(' ')[-1] for x in lua.globals().lines.values() if x.startswith('LCB1 '))))
 assert [x['name'] for x in s['talents']['tabs']]==['A','B','C'] and s['talents']['pointsSpent']==12 and s['talents']['unspent']==0
 
-# ---------- /lcb probe ----------
-assert 'probe' not in s
+# ---------- automatic probe: sent with 4 snapshots, then dropped; once per login ----------
+snap = lambda: json.loads(bytes.fromhex(''.join(x.split(' ')[-1] for x in lua.globals().lines.values() if x.startswith('LCB1 '))))
+assert 'probe' in s, 'fourth snapshot after the probe still carries it'
+lua.execute('lines={};tick();drain()')
+assert 'probe' not in snap(), 'dropped after 4 snapshots'
+lua.execute("lines={};event(nil,'PLAYER_LEAVING_WORLD');event(nil,'PLAYER_ENTERING_WORLD');drain();lines={};tick();drain()")
+assert 'probe' not in snap(), 'a later loading screen does not run it again'
+
+# ---------- /lcb probe (optional re-run) ----------
 lua.execute("printed={}; print=function(m) printed[#printed+1]=m end; SlashCmdList.LOCALCONTEXT('probe'); lines={};tick();drain()")
 assert lua.globals().SLASH_LOCALCONTEXT1=='/lcb' and 'probe recorded' in lua.globals().printed[1]
 s=json.loads(bytes.fromhex(''.join(x.split(' ')[-1] for x in lua.globals().lines.values() if x.startswith('LCB1 '))))
