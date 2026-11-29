@@ -120,8 +120,18 @@ function Update-History($s) {
 }
 
 # ---------- Log parsing ----------
+# /lcb probe results (D26) are only in that game session's snapshots; keep the latest one on disk.
+function Save-Probe($obj) {
+  if (!$obj.PSObject.Properties['probe'] -or !$obj.probe) { return }
+  $path=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($OutputPath))) 'probe.json'
+  $out=[pscustomobject]@{savedAt=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();client=$obj.client;api=$obj.api;probe=$obj.probe}
+  [IO.File]::WriteAllText("$path.tmp",($out | ConvertTo-Json -Depth 20),$utf8)
+  Move-Item -LiteralPath "$path.tmp" -Destination $path -Force
+}
+
 function Publish($obj) {
   $script:state=$obj
+  try { Save-Probe $obj } catch { Write-Warning "probe.json not saved: $_" }
   try { Update-History $obj } catch { Write-Warning "History update failed: $_" }
   Save-State
   Write-Host ('{0} snapshot seq={1} level={2} {3}/{4} quests={5}' -f [DateTimeOffset]::FromUnixTimeSeconds([long]$obj.capturedAt).ToLocalTime().ToString('HH:mm:ss'),$obj.sequence,$obj.character.level,$obj.location.zone,$obj.location.subzone,@($obj.quests).Count)

@@ -140,5 +140,18 @@ out = subprocess.run(args, input=(json.dumps(init) + '\n' + json.dumps(call(2, '
 vc = json.loads(json.loads(out.splitlines()[1])['result']['content'][0]['text'])['versionCheck']
 check(vc['status'] == 'no_profile' and 'Classic' in vc['warning'], 'missing profile file reported, not invented')
 
+# Batch 1 fields (D26): passed through; money formatted; null when the addon did not send them.
+player.write_text(json.dumps(live, ensure_ascii=False), encoding='utf-8')
+ctx = payload(run(player, [init, call(2, 'get_player_context')])[2])
+check(all(ctx[k] is None for k in ['experience', 'money', 'bindLocation', 'bags', 'skills', 'professions', 'talents']), 'older snapshot without batch 1 fields: all null, nothing invented')
+b1 = dict(live, experience={'xp': 1200, 'xpMax': 9800, 'rested': 4000}, money=1234567, bindLocation='十字路口',
+          bags={'slots': 80, 'free': 3, 'questItems': [{'id': 5000, 'name': '任务物品', 'count': 3, 'questID': 123}], 'consumables': [], 'junk': {'count': 2, 'stacks': 1}},
+          skills=[{'header': '专业', 'name': '采矿', 'rank': 75, 'maxRank': 150, 'abandonable': True}], skillsMayBeIncomplete=False,
+          talents={'tabs': [{'name': '冰霜', 'pointsSpent': 11}], 'pointsSpent': 11, 'unspent': 2, 'groups': 1, 'activeGroup': 1})
+player.write_text(json.dumps(b1, ensure_ascii=False), encoding='utf-8')
+ctx = payload(run(player, [init, call(2, 'get_player_context')])[2])
+check(ctx['money'] == {'copper': 1234567, 'text': '123g 45s 67c'} and ctx['experience']['rested'] == 4000 and ctx['bindLocation'] == '十字路口', 'experience, money (formatted) and hearthstone location')
+check(ctx['bags']['free'] == 3 and ctx['bags']['questItems'][0]['name'] == '任务物品' and ctx['skills'][0]['name'] == '采矿' and ctx['talents']['unspent'] == 2 and ctx['professions'] is None, 'bag summary, skills and talents passed through')
+
 print('Fixture tests only; not a live game test.')
 shutil.rmtree(tmp)

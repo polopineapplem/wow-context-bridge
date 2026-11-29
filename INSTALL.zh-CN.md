@@ -36,7 +36,9 @@ AI 助手请看“给 AI 助手的安装步骤”。
 
 ## 更新
 
-下载新版本覆盖原文件夹（或 `git pull`），双击 `start.bat`（会更新插件），然后重启游戏。文件夹位置没变就不用重新运行 `install-mcp.bat`。
+下载新版本覆盖原文件夹（或 `git pull`），双击 `start.bat`（会更新插件），然后重启游戏（或在游戏里输入 `/reload`）。文件夹位置没变就不用重新运行 `install-mcp.bat`。
+
+**检查客户端支持哪些接口（可选，插件更新后做一次）：** 在游戏里输入 `/lcb probe`。它记录这个 Forever 客户端有哪些游戏函数、返回什么，只读，不改任何东西。之后让游戏再开约 30 秒，读取器会把结果存成 `player.json` 旁边的 `probe.json`（macOS 上文件夹在“文稿”里时：`~/Library/Application Support/wow-context-bridge/`）。它用来决定插件下一步能读什么。
 
 ## 可选：网页版和手机上的 Claude（远程上传）
 

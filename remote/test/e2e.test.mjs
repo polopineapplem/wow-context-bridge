@@ -110,11 +110,14 @@ test('reader uploads to the Worker only when enabled; MCP serves it', { timeout:
     assert.equal(r.code, 1, 'bad code fails');
     // Device 2 plays another character: both characters on the server, newest is the default.
     const log2 = join(tmp, 'WoWChatLog2.txt');
-    const other = { ...snap(10, 1), session: '300-400', capturedAt: Math.floor(Date.now() / 1000) + 1, character: { ...fixture.character, name: 'Second', level: 10 } };
+    const other = { ...snap(10, 1), session: '300-400', capturedAt: Math.floor(Date.now() / 1000) + 1, character: { ...fixture.character, name: 'Second', level: 10 },
+      probe: { functions: { GetMoney: true }, namespaces: ['C_GameRules'] } };
     writeFileSync(log2, logFor(other));
     r = await run('start.ps1', ['-SkipInstall', '-Once', '-LogPath', log2, '-OutputPath', join(tmp, 'device2', 'player.json')], { WOW_CONTEXT_REMOTE_CONFIG: cfg2 });
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /first snapshot sent/);
+    const probe = JSON.parse(readFileSync(join(tmp, 'device2', 'probe.json'), 'utf8').replace(/^\uFEFF/, ''));
+    assert.deepEqual([probe.probe.functions.GetMoney, probe.client.interface], [true, fixture.client.interface], 'reader saves /lcb probe results as probe.json (D26)');
     const rpcCall = async (name, args = {}) => JSON.parse((await (await call(env, `/mcp/${c.readToken}`, { body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } } })).json()).result.content[0].text);
     const list = await rpcCall('list_characters');
     assert.deepEqual(list.characters.map((x) => x.name).sort(), [fixture.character.name, 'Second'].sort());

@@ -154,6 +154,19 @@ function No-Data($p) {
   [pscustomobject]@{status=$status;message=$msg;freshness=(Get-Freshness $p)}
 }
 
+# Batch 1 fields (D26), same shape as remote/src/core.js batch1(). Missing in older snapshots -> null.
+function Get-Prop($o,[string]$n) {
+  if (!$o -or !$o.PSObject.Properties[$n]) { return $null }
+  $v=$o.$n
+  if ($v -is [array]) { return ,$v }  # keep one-element and empty arrays as arrays
+  return $v
+}
+function Money-Info($c) {
+  if ($null -eq $c) { return $null }
+  $c=[long]$c
+  [pscustomobject]@{copper=$c;text=('{0}g {1}s {2}c' -f [Math]::Floor($c/10000),([Math]::Floor($c/100)%100),($c%100))}
+}
+
 function Tool-Context($a) {
   $p=Read-Player
   if (!$p -or !$p.character) { return No-Data $p }
@@ -168,6 +181,9 @@ function Tool-Context($a) {
     completedQuestCount=$completedCount; equipment=$equipped
     recentChanges=(Read-History 5); capabilities=$p.capabilities; questApi=$p.api; errors=@($p.errors)
     gameProfile=(Get-VersionCheck $p (Read-GameProfile))
+    experience=(Get-Prop $p 'experience'); money=(Money-Info (Get-Prop $p 'money')); bindLocation=(Get-Prop $p 'bindLocation')
+    bags=(Get-Prop $p 'bags'); skills=(Get-Prop $p 'skills'); skillsMayBeIncomplete=(Get-Prop $p 'skillsMayBeIncomplete')
+    professions=(Get-Prop $p 'professions'); talents=(Get-Prop $p 'talents')
   }
 }
 
@@ -202,7 +218,7 @@ $ro=@{readOnlyHint=$true;openWorldHint=$false}
 $empty=@{type='object';properties=@{}}
 $tools=@(
   @{name='get_player_context';title='WoW character context';annotations=$ro;inputSchema=$empty
-    description='Current WoW Forever character snapshot: level, class, zone and coordinates, active quests with progress, equipped items, recent changes and data freshness. Call this first for questions like "what should I do next". Check freshness.stale before treating it as current.'}
+    description='Current WoW Forever character snapshot: level, class, zone and coordinates, active quests with progress, equipped items, experience (incl. rested), gold, hearthstone location, bag summary (free slots, quest items, consumables, junk), skills and professions, talent points, recent changes and data freshness. Fields are null when this client or addon version does not provide them. Call this first for questions like "what should I do next". Check freshness.stale before treating it as current.'}
   @{name='get_quests';title='Quest log';annotations=$ro
     inputSchema=@{type='object';properties=@{includeCompletedIds=@{type='boolean';description='Also return all completed quest IDs (long list).'}}}
     description='Full active quest log with every objective (type, finished, numFulfilled, numRequired). questLogMayBeIncomplete=true means collapsed log headers may hide quests.'}

@@ -36,7 +36,9 @@ Double-click `start.bat` / `start.command` first (keep the window open), then st
 
 ## Updating
 
-Download the new version over the old folder (or `git pull`), double-click `start.bat` (this updates the addon), then restart the game. If the folder didn't move, you don't need to run `install-mcp.bat` again.
+Download the new version over the old folder (or `git pull`), double-click `start.bat` (this updates the addon), then restart the game (or type `/reload` in game). If the folder didn't move, you don't need to run `install-mcp.bat` again.
+
+**Checking what your client supports (optional, once after an addon update):** in game, type `/lcb probe`. It records which game functions this Forever client has and what they return. It reads only and changes nothing. Keep the game running for about 30 seconds afterwards. The reader saves the result as `probe.json` next to `player.json` (on macOS with the folder in Documents: `~/Library/Application Support/wow-context-bridge/`). It helps decide what the addon can read next.
 
 ## Optional: Claude on the web and phone (remote upload)
 

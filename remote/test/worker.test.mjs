@@ -326,3 +326,32 @@ test('game profile output matches mcp-server.ps1', { skip: !PWSH && 'PowerShell 
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// Batch 1 (D26): same experience/money/bags/skills/talents output locally and remotely,
+// including one-element and empty arrays (PowerShell unrolls those unless guarded).
+const BATCH1 = ['experience', 'money', 'bindLocation', 'bags', 'skills', 'skillsMayBeIncomplete', 'professions', 'talents'];
+test('batch 1 fields match mcp-server.ps1', { skip: !PWSH && 'PowerShell not found; set PWSH' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lcb-parity1-'));
+  try {
+    const full = { ...live(), experience: { xp: 1200, xpMax: 9800, rested: 4000 }, money: 1234567, bindLocation: '十字路口',
+      bags: { slots: 80, free: 3, questItems: [{ id: 5000, name: '任务物品', count: 3, questID: 123 }], consumables: [], junk: { count: 0, stacks: 0 } },
+      skills: [{ header: '专业', name: '采矿', rank: 75, maxRank: 150, abandonable: true }], skillsMayBeIncomplete: true,
+      professions: [{ slot: 1, name: '采矿', rank: 75, maxRank: 150 }],
+      talents: { tabs: [{ name: '奥术', pointsSpent: 0 }, { name: '火焰', pointsSpent: 0 }, { name: '冰霜', pointsSpent: 11 }], pointsSpent: 11, unspent: 2, groups: 1, activeGroup: 1 } };
+    for (const snap of [live(), full, { ...full, money: 0, experience: { xp: 5, xpMax: 100, rested: null } }]) {
+      const player = join(dir, 'player.json');
+      writeFileSync(player, JSON.stringify(snap));
+      const reqs = [rpc(1, 'initialize', { protocolVersion: '2025-06-18' }), rpc(2, 'tools/call', { name: 'get_player_context', arguments: {} })];
+      const out = spawnSync(PWSH, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', new URL('../../mcp-server.ps1', import.meta.url).pathname, '-PlayerPath', player],
+        { input: reqs.map((r) => JSON.stringify(r)).join('\n') + '\n', encoding: 'utf8', timeout: 60000 }).stdout;
+      const local = JSON.parse(out.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)).find((m) => m.id === 2).result.content[0].text);
+      const env = makeEnv();
+      await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: snap } });
+      const remote = await tool(env, 'get_player_context');
+      for (const k of BATCH1) assert.deepEqual(remote[k], local[k], `${k} identical`);
+    }
+    const env = makeEnv();
+    await call(env, '/upload', { token: UPLOAD_TOKEN, body: { snapshot: full } });
+    assert.deepEqual((await tool(env, 'get_player_context')).money, { copper: 1234567, text: '123g 45s 67c' });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

@@ -1,6 +1,6 @@
 # 任务看板
 
-最后更新：2026-11-28（T22 多设备加入码、Worker 按角色存储）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
+最后更新：2026-11-29（T24 插件 0.3.0：探测 + 批次 1 角色数据）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
 
 MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Codex 也可）能读取**最新**的角色信息，并回答“这个角色下一步做什么”。轻量、本地存储优先，之后再扩展。
 
@@ -35,6 +35,8 @@ MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Co
 | T21 | 远程 Worker 支持版本资料 | done（模拟） | `remote/` 有 `get_game_profile`、`gameProfile` 版本检查、what_next 资料摘要和 initialize 警告；资料由 sync 脚本打包进 advisor.js；worker 测试覆盖，并与 mcp-server.ps1 的输出逐字对比。未部署（随 T16 部署一起生效） |
 | T22 | 一个玩家多台设备（D24） | doing（模拟全部通过；Worker 已重新部署，-Check 通过，旧数据迁移成功，见 VALIDATION 2026-11-28；待真实 Windows 设备用加入码加入） | `configure-remote -Export` 打印 `wcb1:` 加入码，新设备 `-Join` 写 remote.json（600）、打开上传、-Check，不需要 Node/wrangler/Cloudflare 登录；Worker 按 玩家 → 角色存储，服务器端合并去重 history（上限 200）；`list_characters` 与 `character` 参数；连接器 URL 与 Bearer 不变。实机验收：Windows 加入后上传，list_characters 看到两台设备的数据，默认是最新角色 |
 | T23 | 多用户托管（给朋友用） | todo（D25：暂不做，用户主要自己用） | 以后阶段（若做，按 D25 的网页设置方案）：每个用户自己的上传/读取令牌映射到各自的玩家 id（各一个 Durable Object）；现有数据为玩家 `default`，不迁移；令牌管理与撤销方案先定 |
+| T24 | 角色数据批次 1 + 接口探测（D26） | doing（模拟全部通过；待实机 `/lcb probe` 和真实数据核对） | 插件 0.3.0：`/lcb probe` 生成 probe.json；快照含 experience、money、bindLocation、bags 摘要、skills/professions、talents；本地与远程 MCP 输出一致。实机验收：/reload 后 probe.json 存在，各分区 capabilities=true 或有明确错误；天赋每系点数、专业等级、背包空格与游戏界面一致 |
+| T25 | 角色数据批次 2/3 | todo（等 T24 的探测结果） | 批次 2：完整天赋（含 11/16/21/31 级关键天赋）、已学技能、声望、副本锁定、规则集/体验预设。批次 3：传承点、训练师可学内容和专业配方（只在玩家打开窗口时记录）、银行。每项先按探测结果确认接口，不套用经典版 |
 | T9 | 日志量与恢复 | todo | 量化填充开销、落盘延迟、磁盘增长；I/O 异常恢复；同尺寸日志替换识别；不自动删除聊天日志 |
 
 ## 已完成

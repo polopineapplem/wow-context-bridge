@@ -26,7 +26,7 @@ const CHARACTER_ARG = { type: 'string', description: 'Character id from list_cha
 const withCharacter = (props = {}) => ({ type: 'object', properties: { character: CHARACTER_ARG, ...props } });
 export const TOOLS = [
   { name: 'get_player_context', title: 'WoW character context', annotations: RO, inputSchema: withCharacter(),
-    description: 'Current WoW Forever character snapshot: level, class, zone and coordinates, active quests with progress, equipped items, recent changes and data freshness. Call this first for questions like "what should I do next". Check freshness.stale before treating it as current.' },
+    description: 'Current WoW Forever character snapshot: level, class, zone and coordinates, active quests with progress, equipped items, experience (incl. rested), gold, hearthstone location, bag summary (free slots, quest items, consumables, junk), skills and professions, talent points, recent changes and data freshness. Fields are null when this client or addon version does not provide them. Call this first for questions like "what should I do next". Check freshness.stale before treating it as current.' },
   { name: 'get_quests', title: 'Quest log', annotations: RO,
     inputSchema: withCharacter({ includeCompletedIds: { type: 'boolean', description: 'Also return all completed quest IDs (long list).' } }),
     description: 'Full active quest log with every objective (type, finished, numFulfilled, numRequired). questLogMayBeIncomplete=true means collapsed log headers may hide quests.' },
@@ -85,6 +85,19 @@ export function profileSummary(prof, check) {
 }
 
 const iso = (sec) => new Date(sec * 1000).toISOString();
+
+// Batch 1 fields (D26), same shape as mcp-server.ps1 Tool-Context. Missing in older snapshots -> null.
+export function moneyInfo(c) {
+  if (typeof c !== 'number') return null;
+  return { copper: c, text: `${Math.floor(c / 10000)}g ${Math.floor(c / 100) % 100}s ${c % 100}c` };
+}
+function batch1(p) {
+  return {
+    experience: p.experience ?? null, money: moneyInfo(p.money), bindLocation: p.bindLocation ?? null,
+    bags: p.bags ?? null, skills: p.skills ?? null, skillsMayBeIncomplete: p.skillsMayBeIncomplete ?? null,
+    professions: p.professions ?? null, talents: p.talents ?? null,
+  };
+}
 
 // stored: { snapshot, history, receivedAt } or null. now: unix seconds.
 export function freshness(stored, now) {
@@ -170,6 +183,7 @@ export function callTool(name, args, view, now) {
         equipment: equipped, recentChanges: history(stored, 5),
         capabilities: p.capabilities ?? null, questApi: p.api ?? null, errors: p.errors || [],
         gameProfile: versionCheck(p),
+        ...batch1(p),
       };
     }
     case 'get_quests': {

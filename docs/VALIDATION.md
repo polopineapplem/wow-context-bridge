@@ -115,6 +115,12 @@ T21（同日，模拟）：`node --test remote/test/*.test.mjs` 13 项通过。�
 
 未验证：真实第二台设备（Windows）用加入码加入和上传；`.bat` 的 `-Join` 粘贴提示（没有 Windows 可测）；Windows PowerShell 5.1；两台设备同时游玩；ChatGPT 实际调用 `list_characters`/`character`。
 
+## 2026-11-29 插件 0.3.0：探测 + 批次 1（T24 / D26，模拟）
+
+非实机。`tests/test_addon.py`（Lua 5.1，lupa 2.8，临时 venv）用真实插件源码加模拟接口：没有批次 1 接口时各分区独立失败、不编造字段；有接口时经验、金钱、炉石、背包摘要（同 ID 叠加、任务物品按任务标记或类别 12、消耗品类别 0、垃圾品质 0、空格数）、技能行（折叠分类只报告不展开）、天赋两种 GetTalentTabInfo 布局；`/lcb probe` 记录函数存在、原始返回值、`C_*` 命名空间，只调用规则集/传承命名空间的 Get/Is/Has 函数，需要参数的函数安全失败。`test_mcp.py`：旧快照的新字段全为 null，新字段透传、money 格式化。node 20 项：本地 mcp-server.ps1 与 Worker 的批次 1 输出逐项一致（含一元素和空数组）；e2e 中读取器把 probe 存为 probe.json。其余测试通过（PowerShell 7.7，macOS）。
+
+未验证：插件 0.3.0 在真实 Forever 客户端里加载和运行；各接口在 16001 上是否存在、返回布局（尤其天赋）；背包、专业、天赋数据与游戏界面是否一致；快照变大后的日志落盘延迟。
+
 ## 尚未覆盖
 
 - 多次角色切换、长时间运行、断电、重启和文件轮转压力。

@@ -34,7 +34,15 @@
 | completedQuestIDs | API 成功时存在；失败时通常缺失，不等同于零个已完成任务 |
 | location | 地图/区域/坐标对象，失败时可缺失 |
 | equipment | 槽位对象数组；分区异常时可能部分填充 |
-| capabilities | quests、completedQuests、location、equipment 分区 pcall 是否成功 |
+| capabilities | 各分区 pcall 是否成功：quests、completedQuests、location、equipment；插件 0.3.0 起另有 experience、money、bindLocation、bags、skills、talents（客户端有 GetProfessions 时还有 professions） |
+| experience | 0.3.0（D26）：`{xp, xpMax, rested}`（UnitXP/UnitXPMax/GetXPExhaustion；无休息经验时 rested 缺失） |
+| money | 0.3.0：铜币整数（GetMoney）。MCP 输出为 `{copper, text: "12g 34s 56c"}` |
+| bindLocation | 0.3.0：炉石绑定地点（GetBindLocation） |
+| bags | 0.3.0：`{slots, free, questItems[{id,name,count,questID}], consumables[{id,name,count}], junk{count,stacks}}`；背包 0..NUM_BAG_SLOTS；任务物品 = GetContainerItemQuestInfo 标记或物品类别 12；消耗品 = 类别 0；垃圾 = 品质 0；同 ID 叠加数量相加，各列最多 40 项。不含银行 |
+| skills / skillsMayBeIncomplete | 0.3.0：技能行 `{header, name, rank, maxRank, modifier?, abandonable?}`（GetSkillLineInfo）；有折叠分类时 skillsMayBeIncomplete=true，插件不展开 |
+| professions | 0.3.0：只有客户端有 GetProfessions/GetProfessionInfo 时才有：`{slot, name, rank, maxRank}` |
+| talents | 0.3.0：`{tabs[{name, pointsSpent}], pointsSpent, unspent, groups, activeGroup}`。每系点数优先用 GetTalentInfo 第 5 个返回值求和；没有时按 GetTalentTabInfo 的两种已知返回布局取值。解析方式待 `/lcb probe` 实机确认 |
+| probe | 只在玩家本次游戏会话中运行过 `/lcb probe` 后出现：`{functions, samples, namespaces, namespaceFunctions, calls, capturedAt}`。读取器另存为 player.json 同目录的 `probe.json` |
 | errors | `{section,message}` 数组；并非全部可能错误都被报告 |
 | status | 读者加入：waiting_for_game 或 snapshot_received |
 | freshness | 读者生成，不由插件发送 |
@@ -61,6 +69,16 @@ stale = age missing OR ageSeconds > 60 OR ageSeconds < -5
 waiting_for_game 是轻量占位结构，只含 schemaVersion、status、freshness，没有虚构角色。收到过数据后 status 不会因年龄变大自动切换，必须结合 freshness 判断。
 
 保存到 GitHub 的快照中 checkedAt/stale 是当时计算值。读取历史文件时必须按现在重新计算 capturedAt 年龄。早期硬编码的 liveVerified=false 已删除；实机验证是文档证据，不是每轮数据的固定标签。
+
+### /lcb probe（D26）
+
+只读探测，命令行触发，不自动运行：
+- `functions`：批次 1 和候选接口（法术书、声望、副本锁定、训练师、商业技能、货币等）是否存在。
+- `samples`：用固定参数调用少数读取函数，记录原始返回值（表只记录前 30 个标量字段），例如 GetTalentTabInfo(1)、GetTalentInfo(1,1)、GetSkillLineInfo(1)、C_Container.GetContainerItemInfo(0,1)、GetItemInfoInstant(6948)。不存在记 `"missing"`，出错记 `{error}`。
+- `namespaces`：所有 `C_*` 命名空间名；名字含 GameRules/Legacy/Heritage/Inherit/Talent/Profession/TradeSkill/Camp/Account/Progress/Season/Challenge/Currency/Achievement/Forever/Camelot 的，列出函数名（`namespaceFunctions`，最多 80 个）。
+- `calls`：只对 GameRules/Legacy/Heritage/Inherit 命名空间里 `Get*`/`Is*`/`Has*` 开头的函数做无参数调用（pcall），用于找规则集、体验预设、传承点接口。不调用其他函数。
+
+`probe.json`（读取器写，不提交）：`{savedAt, client, api, probe}`。
 
 ## history.jsonl
 
