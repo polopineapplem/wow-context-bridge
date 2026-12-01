@@ -192,3 +192,38 @@ function Get-Digest($s) {
     quests=@($quests | Sort-Object id); equipment=@($equip | Sort-Object slot)
   }
 }
+
+# ---------- Reader lifetime tied to the game (D29) ----------
+# True when a game client from this Forever folder is running. Process names: Wow (Windows),
+# "World of Warcraft" (macOS). The path check keeps a Retail/Classic client in another folder
+# from counting; a process whose path cannot be read counts (better to keep reading than to stop).
+function Test-GameRunning([string]$GameRoot) {
+  $root=''
+  if ($GameRoot) { $root=[IO.Path]::GetFullPath($GameRoot).TrimEnd('\','/') }
+  foreach ($p in @(Get-Process -Name 'Wow','World of Warcraft' -ErrorAction SilentlyContinue)) {
+    $path=$null
+    try { $path=$p.Path } catch { }
+    if (!$root -or !$path) { return $true }
+    foreach ($sep in '\','/') {
+      if ($path.StartsWith($root+$sep,[StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+  }
+  return $false
+}
+
+# start.ps1 -ExitWithGame: stop after the game has been closed for GoneSeconds (long enough to
+# survive a client restart), or when the game never started within WaitSeconds (0 = wait forever).
+function New-GameWatch([long]$now,[int]$GoneSeconds=120,[int]$WaitSeconds=1800) {
+  [pscustomobject]@{startedAt=$now;seen=$false;lastSeen=$null;goneSeconds=$GoneSeconds;waitSeconds=$WaitSeconds}
+}
+
+# Returns 'run', 'game-closed' or 'game-not-started'.
+function Step-GameWatch($watch,[bool]$running,[long]$now) {
+  if ($running) { $watch.seen=$true; $watch.lastSeen=$now; return 'run' }
+  if ($watch.seen) {
+    if ($now-[long]$watch.lastSeen -ge $watch.goneSeconds) { return 'game-closed' }
+    return 'run'
+  }
+  if ($watch.waitSeconds -gt 0 -and $now-$watch.startedAt -ge $watch.waitSeconds) { return 'game-not-started' }
+  return 'run'
+}

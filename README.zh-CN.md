@@ -23,6 +23,8 @@ WoW Forever ─▶ LocalContext 插件 ─▶ 游戏聊天日志 ─▶ start.ba
 5. 双击 `check-setup.bat` / `check-setup.command`，逐项检查。
 6. 问 AI：“这个角色下一步做什么？”
 
+以后用 `play.bat` / `play.command` 开游戏：它会同时启动读取器和游戏，关掉游戏后读取器自己退出。
+
 需要：Windows 或 macOS，以及 WoW Forever 客户端（已验证版本：1.60.1.71139、Interface 16001、zhCN）。Windows 不需要再装任何东西；macOS 需要 PowerShell 7（`brew install --cask powershell`）。
 
 ## AI 能看到什么
@@ -52,7 +54,7 @@ WoW Forever（魔兽世界：无限）是独立的产品线，不是经典怀旧
 | 网页版 Claude（claude.ai）和手机 App | 可选：远程上传到你自己的免费 Cloudflare 服务器，再添加自定义连接器，见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md#可选网页版和手机上的-claude远程上传) |
 | ChatGPT 网页和 App | Plus 用不了：OpenAI 只给 Business/Enterprise/Edu 开放自定义 MCP（Pro 只读），且只支持 OAuth，本项目不提供（[详情](docs/REMOTE_MCP.md)） |
 
-除可选的远程上传外，AI 客户端必须和游戏在同一台电脑上。`start.bat` / `start.command` 要保持运行；MCP 服务器只读文件，本身不采集数据。
+除可选的远程上传外，AI 客户端必须和游戏在同一台电脑上。玩游戏时要有读取器在运行（`play.bat` / `play.command`，或 `start.bat` / `start.command`）；MCP 服务器只读文件，本身不采集数据。
 
 <details>
 <summary>手动配置</summary>

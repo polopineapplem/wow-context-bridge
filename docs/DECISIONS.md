@@ -179,3 +179,11 @@ D26 把探测做成只有输入 `/lcb probe` 才运行。这是我（agent）自
 ## D28 — 2026-12-01 — Windows 上 Claude Desktop 配置改到 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>`
 
 在 Windows 游戏电脑上实测：当前版本的 Claude 桌面应用把数据（含 `claude_desktop_config.json`）放在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\`，`%APPDATA%\Claude` 只剩一个 `.user-data-left.*` 标记，应用不再读取。旧的 `Find-ClaudeConfigPath` 因为 `%APPDATA%\Claude` 文件夹还在，就把配置写到那里，结果 install-mcp 显示成功、check-setup 却报 “Not configured”，Claude 里也看不到 wow-context。修改：`lib/common.ps1` 先找 `Claude-Data`（有多个配置文件夹时取配置文件最新的，都没有配置文件时取最新的文件夹），再找 Microsoft Store 版路径，最后才用 `%APPDATA%\Claude`。install-mcp 和 check-setup 共用这个函数，所以一起修好。macOS 路径不变（没有在 Mac 上见到同样的迁移，未验证）。
+
+## D29 — 2026-12-01 — 读取器跟游戏绑定：play 启动器 + 游戏关闭后自动退出
+
+用户指出读取器不应该开机自启，而应该在玩魔兽时才运行；以前要记得先开 `start.bat` 并一直开着，忘了就没有数据（12-01 实际发生：40 多分钟没有更新）。插件在游戏沙盒里，不能启动外部程序，所以不能由插件触发。做法：
+- `start.ps1 -ExitWithGame`：每轮检查本 Forever 目录下的游戏进程（Windows `Wow`、macOS `World of Warcraft`，按路径排除其他目录的正式服/经典服；读不到路径时算在运行）。游戏出现过、之后连续 120 秒不在（`-GameGoneSeconds`，足够重启客户端）就退出；30 分钟内游戏一直没出现（`-GameWaitSeconds 1800`，0 为一直等）也退出。不加参数时行为不变。
+- `play.bat` / `play.ps1`（Windows）：最小化启动 `start.ps1 -ExitWithGame`，再用 `Battle.net.exe --exec="launch_uid wowf"` 请战网启动 Forever（uid `wowf` 取自实机 Wow.exe 的命令行）。`play.command`（macOS）用 bash 的 `nohup` 在后台启动读取器（输出到 `~/Library/Logs/wow-context-bridge/reader.log`，关掉终端也不停），再 `open -a Battle.net --args --exec=...`。macOS 没有用 play.ps1，因为 PowerShell 启动的子进程会随终端关闭而结束。
+- 读取器有互斥锁，重复运行 play 安全。不自动操作游戏界面，只请战网启动游戏（用户要求的）。
+- 未验证：战网是否接受 `launch_uid wowf` 直接启动游戏（可能只打开战网，用户再点开始）；macOS 进程名和 play.command 都没在 Mac 上跑过。

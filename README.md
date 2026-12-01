@@ -23,6 +23,8 @@ WoW Forever ─▶ LocalContext addon ─▶ game chat log ─▶ start.bat read
 5. Double-click `check-setup.bat` / `check-setup.command` to verify every step.
 6. Ask: "What should this character do next?"
 
+Afterwards, start the game with `play.bat` / `play.command`: it starts the reader and the game together, and the reader stops by itself after the game closes.
+
 Requirements: Windows or macOS, and the WoW Forever client (verified on 1.60.1.71139, Interface 16001, zhCN). Windows needs nothing else. macOS needs PowerShell 7 (`brew install --cask powershell`).
 
 ## What the AI can see
@@ -52,7 +54,7 @@ WoW Forever is its own game line, not Classic Era or Retail. [`config/game-profi
 | Claude on the web (claude.ai) and phone apps | Optional remote upload to your own free Cloudflare server, then a custom connector: see [INSTALL.md](INSTALL.md#optional-claude-on-the-web-and-phone-remote-upload) |
 | ChatGPT website and apps | Not on the Plus plan: OpenAI allows custom MCP servers only on Business/Enterprise/Edu (Pro read-only), and only with OAuth, which this project doesn't offer ([details](docs/REMOTE_MCP.md)) |
 
-Apart from the optional remote upload, the AI client must run on the same computer as the game. Keep `start.bat` / `start.command` running; the MCP server only reads files and collects nothing itself.
+Apart from the optional remote upload, the AI client must run on the same computer as the game. A reader (`play.bat` / `play.command`, or `start.bat` / `start.command`) must be running while you play; the MCP server only reads files and collects nothing itself.
 
 <details>
 <summary>Manual configuration</summary>

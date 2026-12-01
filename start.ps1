@@ -7,7 +7,11 @@ param(
   [string]$HistoryPath,
   [int]$HistoryLimit=500,
   [long]$BootstrapWindow=2MB,
-  [int]$Iterations=0
+  [int]$Iterations=0,
+  # D29: stop by itself once the game is closed (used by play.bat / play.command).
+  [switch]$ExitWithGame,
+  [int]$GameGoneSeconds=120,
+  [int]$GameWaitSeconds=1800
 )
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
 $ErrorActionPreference='Stop'
@@ -219,6 +223,11 @@ if ($remote) {
   $pushState=New-PushState
   Write-Host "Remote upload ON: $(([Uri]$remote.url).Host) (snapshot and change history only, never the chat log). Turn off: configure-remote -Disable"
 } else { Write-Host 'Remote upload off (default).' }
+$watch=$null; $gameSeen=$false
+if ($ExitWithGame) {
+  $watch=New-GameWatch ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) $GameGoneSeconds $GameWaitSeconds
+  Write-Host "Tied to the game: stops $GameGoneSeconds s after the game closes (or after $GameWaitSeconds s if it never starts)."
+}
 $iteration=0
 do {
   if (Test-Path -LiteralPath $LogPath) {
@@ -232,6 +241,13 @@ do {
   if ($remote -and $state -and $state.character) {
     $pushed=Invoke-RemotePushStep $pushState $remote $state $HistoryPath ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
     if ($pushed -eq 'first') { Write-Host 'Remote upload: first snapshot sent.' }
+  }
+  if ($watch) {
+    $running=Test-GameRunning $GameRoot
+    if ($running -and !$gameSeen) { $gameSeen=$true; Write-Host 'Game is running.' }
+    $action=Step-GameWatch $watch $running ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+    if ($action -eq 'game-closed') { Write-Host 'Game closed; reader stopped.'; break }
+    if ($action -eq 'game-not-started') { Write-Host 'Game did not start; reader stopped.'; break }
   }
   $iteration++
   if ($Once -or ($Iterations -gt 0 -and $iteration -ge $Iterations)) { break }

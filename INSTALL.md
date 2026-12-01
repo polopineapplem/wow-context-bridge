@@ -32,7 +32,11 @@ Each step below names the Windows file (`.bat`) and the Mac file (`.command`); d
 
 ## Every time you play
 
-Double-click `start.bat` / `start.command` first (keep the window open), then start the game. The AI client needs no further setup. If `start.bat` isn't running, the AI will tell you the reader is not running and the data is old.
+Double-click **`play.bat`** (Windows) or **`play.command`** (macOS). It starts the reader in the background (a minimized window on Windows) and asks Battle.net to start WoW Forever; if Battle.net only opens, press Play. The reader stops by itself about 2 minutes after you close the game, so there is nothing to keep open or close. Tip: make a desktop shortcut to `play.bat` and use it instead of the Battle.net icon.
+
+Prefer to run it yourself? Double-click `start.bat` / `start.command` first (keep the window open), then start the game; that reader keeps running until you close its window. The AI client needs no further setup either way. If no reader is running, the AI will tell you the reader is not running and the data is old.
+
+On macOS the background reader writes its output to `~/Library/Logs/wow-context-bridge/reader.log`.
 
 ## Updating
 

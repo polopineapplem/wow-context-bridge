@@ -2,7 +2,11 @@
 
 ## 当前状态（每次会话结束时重写本节）
 
-更新：2026-12-01（第八次会话，Windows 游戏电脑，Claude Code；T22 加入、D28）。
+更新：2026-12-01（第八次会话，Windows 游戏电脑，Claude Code；T22 加入、D28；后半段 T26/D29）。
+
+- **T26（D29）读取器跟游戏绑定**：新增 `play.bat`/`play.ps1`（Windows）和 `play.command`（macOS）：后台/最小化启动 `start.ps1 -ExitWithGame`，再请战网 `--exec="launch_uid wowf"` 启动 Forever。`-ExitWithGame` 在游戏关闭 120 秒后、或 30 分钟内没开游戏时退出；直接运行 start.bat 行为不变。用户桌面已建 play.bat 快捷方式。验证：test-game-watch 16 项（5.1）+ 实机进程检测；**还没用 play.bat 完整玩一次，Mac 完全没测**。
+- **实机发现**：插件在游戏里被禁用过（AddOns.txt 写着 disabled），用户启用 + /reload 后立即有 live 数据，probe.json 自动生成（内容未核对）。
+- **下一步（用户）**：下次用桌面的 play 快捷方式开游戏，确认战网是否直接启动游戏、玩完关游戏 2 分钟后最小化的读取器窗口自己消失；Mac 上 `git pull` 后试 play.command。agent：核对 probe.json（T24）。
 
 - **Windows 安装更新**：这台电脑原有 checkout（落后 4 个提交、无本地改动）已更新到 3504ed5 的内容，并在此基础上做了 D28 修复。本机**没有装 git**，文件是直接覆盖的，`.git` 仍停在 181f9b6；以后装 git 后 `git pull` 可能因“本地改动”拒绝，用 `git fetch` + `git reset --hard origin/main`（先确认 D28 改动已从别处推送）。
 - **D28**：当前 Windows 版 Claude 的配置在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\claude_desktop_config.json`，`%APPDATA%\Claude` 已不被读取。`Find-ClaudeConfigPath` 改为先找 Claude-Data；install-mcp 和 check-setup 不再需要 `-ClaudeConfigPath`。README/INSTALL 中英文已同步。

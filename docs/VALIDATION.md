@@ -133,7 +133,17 @@ T21（同日，模拟）：`node --test remote/test/*.test.mjs` 13 项通过。�
 - 5.1 上的测试脚本：`tests/test-remote-push.ps1` 43 项全部 PASS。`test-reader.ps1` **在 5.1 上解析失败**（文件是不带 BOM 的 UTF-8、含中文字面量，5.1 按系统代码页读取成乱码，报 “The hash literal was incomplete”）；这是测试脚本本身的问题，读取器和 MCP 在 5.1 上正常，未修。
 - 从 agent 的 shell 用 Start-Process 打开的 start.bat 运行约十几分钟后退出（player.json 最后刷新 13:54），应该是 agent 工具的进程随命令结束被清理，不是读取器的问题；读取器需要用户自己双击启动。
 
-未验证：游戏内加载插件 0.3.0、live 数据、probe.json；本机上传的快照出现在 Worker 上、list_characters 两台设备；Claude 桌面应用重开后实际调用工具。
+同日后续（实机，游戏开着）：游戏的 AddOns.txt 里 LocalContext 是 disabled（11-29 写入），聊天日志从 11-29 起没再写入；用户在游戏里启用并 /reload 后，读取器（经资源管理器启动，不再随 agent 进程退出）立刻读到 live 快照（27 级，年龄 6 秒），插件 0.3.0 登录后自动生成 probe.json（D27 实机确认会运行；内容还没核对）。
+
+未验证：probe.json 内容和批次 1 数据与游戏界面是否一致；本机上传的快照出现在 Worker 上、list_characters 两台设备；Claude 桌面应用重开后实际调用工具。
+
+## 2026-12-01 读取器跟游戏绑定（T26 / D29）
+
+模拟（Windows PowerShell 5.1）：`tests/test-game-watch.ps1` 16 项通过：Step-GameWatch 的等待/重启宽限/关闭/超时/0 为一直等；与游戏无关的目录不算运行；`start.ps1 -ExitWithGame -GameWaitSeconds 3` 在没有游戏时 6 秒内退出并写了 player.json；`play.ps1 -DryRun` 用 -ExitWithGame 启动 start.ps1、请战网 `launch_uid wowf`。test-remote-push 43 项仍通过。
+
+实机（只读，游戏开着）：`Test-GameRunning 'D:\...\_forever_'` 为 True，`_retail_` 目录为 False，末尾带斜杠也为 True。
+
+未验证：用 play.bat 真正启动一次（战网是否直接启动游戏）、关游戏 120 秒后读取器退出；macOS 的 play.command、`World of Warcraft` 进程名和路径。
 
 ## 尚未覆盖
 
