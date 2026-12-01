@@ -59,7 +59,7 @@ Apart from the optional remote upload, the AI client must run on the same comput
 
 Replace the path with this folder's real location. On macOS use the full path of `pwsh` as the command and drop `-ExecutionPolicy Bypass`.
 
-Claude Desktop (Windows `%APPDATA%\Claude\claude_desktop_config.json`, macOS `~/Library/Application Support/Claude/claude_desktop_config.json`):
+Claude Desktop (Windows: `%LOCALAPPDATA%\Claude-Data\<profile>\claude_desktop_config.json` in current versions, `%APPDATA%\Claude\claude_desktop_config.json` in older ones; macOS `~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
 {"mcpServers":{"wow-context":{"command":"powershell.exe","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","C:\\path\\to\\wow-context-bridge\\mcp-server.ps1"]}}}

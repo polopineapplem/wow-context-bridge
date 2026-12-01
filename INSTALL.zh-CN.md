@@ -120,6 +120,7 @@ AI 助手请看“给 AI 助手的安装步骤”。
 | AI 客户端里没有 wow-context | 重新运行 `install-mcp.bat`，然后**完全**退出并重开客户端 |
 | Mac：Claude 日志 `~/Library/Logs/Claude/mcp-server-wow-context.log` 里有 “Access to the path … is denied” | 文件夹在文稿/桌面/下载/iCloud 里。更新到最新版，运行 `install-mcp.command`，重新打开 `start.command`，然后完全退出（Cmd+Q）并重开 Claude |
 | 移动了文件夹 | 重新运行 `install-mcp.bat` |
+| Windows：`install-mcp.bat` 显示已更新 `%APPDATA%\Claude\claude_desktop_config.json`，但 Claude 里一直没有 wow-context | 新版 Claude 把设置放在 `%LOCALAPPDATA%\Claude-Data\...`。把本文件夹更新到最新版本，再运行一次 `install-mcp.bat`，它会自动找到新位置 |
 
 ## 给 AI 助手的安装步骤
 

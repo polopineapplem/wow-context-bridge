@@ -1,6 +1,6 @@
 # 任务看板
 
-最后更新：2026-11-29（T24 插件 0.3.0：探测 + 批次 1 角色数据）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
+最后更新：2026-12-01（Windows 游戏电脑：T22 加入码实机加入、D28 Claude 配置路径修复）。取代原 `ROADMAP.md`。状态：`todo` / `doing` / `done` / `blocked`。每次会话结束按 AGENTS.md 的规则更新本文件。
 
 MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Codex 也可）能读取**最新**的角色信息，并回答“这个角色下一步做什么”。轻量、本地存储优先，之后再扩展。
 
@@ -23,8 +23,8 @@ MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Co
 | T8 | 一键运行更可靠 | doing（目录自动查找 + check-setup 已做，模拟） | 自动发现 Forever 安装目录（多个候选时询问）；启动/停止按命令行核实进程而非旧 PID；第二台电脑路径不同也能运行 |
 | T13 | 公开仓库 | done | 以干净的单一提交新建公开仓库；旧历史保留在私有存档仓库（D16） |
 | T14 | macOS 支持 | doing（macOS 实机链路已通；D18 修复受保护文件夹；待 ChatGPT/Codex 与 T7） | 脚本与启动文件已支持 Mac（D17），检测已在真实 Mac 安装上通过；等待第一次真实游戏运行 |
-| T10 | 验证 Windows PowerShell 5.1 兼容 | doing（代码审查完成，需游戏电脑实测） | start.ps1、mcp-server.ps1、install-mcp.ps1 在 5.1 下通过测试（目前只在 7.7 上测过；已加 5.1 数组序列化修复） |
-| T11 | 一键配置 MCP（install-mcp.bat） | done（模拟） | 自动写入 Claude Desktop（含 Microsoft Store 版路径）和 ~/.codex/config.toml；保留其他设置、备份、可重复、可卸载；实机未测 |
+| T10 | 验证 Windows PowerShell 5.1 兼容 | doing（2026-12-01 游戏电脑 5.1 上 mcp-server、install-mcp、check-setup、configure-remote -Join/-Check、start.bat 启动均正常；test-remote-push 43 项 PASS；test-reader.ps1 在 5.1 上因无 BOM 的中文字面量解析失败，待修：加 BOM 或改成 \u 转义） | start.ps1、mcp-server.ps1、install-mcp.ps1 在 5.1 下通过测试（目前只在 7.7 上测过；已加 5.1 数组序列化修复） |
+| T11 | 一键配置 MCP（install-mcp.bat） | done（模拟；2026-12-01 Windows 实写 Claude Desktop + Codex，发现并修复 Claude-Data 路径，D28） | 自动写入 Claude Desktop（含 `%LOCALAPPDATA%\Claude-Data` 新路径和 Microsoft Store 版路径）和 ~/.codex/config.toml；保留其他设置、备份、可重复、可卸载；实机未测 |
 | T12 | 游戏顾问提示 what_next | done（模拟） | docs/ADVISOR.md 为唯一规则来源；MCP prompts/list、prompts/get；实机效果未测 |
 | T15 | Forever 知识库 | todo | 先调研现有数据来源（如 Questie 是否有 Forever 数据、Forever 攻略站）；补充客户端拿不到的信息：怪物是否精英、掉落与掉率、NPC 位置；来源可追溯，不用经典版数据冒充 Forever |
 | T16 | 云端远程 MCP（D20–D22） | doing（已实机部署到用户的 Cloudflare，-Check 两项 PASS，上传器发送成功，见 VALIDATION 2026-11-27 实机部署；待 claude.ai 添加连接器、游玩中验证数据年龄；ChatGPT 因 Plus 无自定义 MCP 阻塞，D21） | 本机读取器把快照推到用户自己的 Cloudflare Worker（SQLite Durable Object）；claude.ai 自定义连接器（请求头 Bearer 或路径令牌）调用 get_player_context 并说明数据年龄；推送：等级/区域/子区域/任务/装备变化或坐标移动超过 3 时推送，最快 30 秒一次，无变化 3 分钟心跳；远程 stale 4 分钟；令牌和地址不进仓库；默认关闭。实机验收：部署、-SetSecrets -Check 通过、游玩中远程数据年龄 < 4 分钟、关闭游戏后变为 stale |
@@ -33,7 +33,7 @@ MVP 目标（2026-11-27 用户确认）：任意 AI（ChatGPT 优先，Claude/Co
 | T19 | 顾问按 Forever 版本回答（D23） | done（模拟） | 调研 Forever 并写入 `config/game-profile.json`（事实带来源、置信度、冲突、未验证项）；MCP `get_game_profile`、`gameProfile` 版本检查、`what_next` 附资料摘要；版本/接口不一致时警告；test_mcp 覆盖。实机待做：新提示下真实 AI 回答是否标注“通用经验”“不确定” |
 | T20 | 版本资料随补丁更新 | todo | Forever 每次补丁/热修后按 docs/GAME_PROFILE.md 复查 facts、phase、verifiedBuilds；团队副本开放（报道 2026-12-09）后更新 phase；补查升级速度、随机副本查找器、骑术价格 |
 | T21 | 远程 Worker 支持版本资料 | done（模拟） | `remote/` 有 `get_game_profile`、`gameProfile` 版本检查、what_next 资料摘要和 initialize 警告；资料由 sync 脚本打包进 advisor.js；worker 测试覆盖，并与 mcp-server.ps1 的输出逐字对比。未部署（随 T16 部署一起生效） |
-| T22 | 一个玩家多台设备（D24） | doing（模拟全部通过；Worker 已重新部署，-Check 通过，旧数据迁移成功，见 VALIDATION 2026-11-28；待真实 Windows 设备用加入码加入） | `configure-remote -Export` 打印 `wcb1:` 加入码，新设备 `-Join` 写 remote.json（600）、打开上传、-Check，不需要 Node/wrangler/Cloudflare 登录；Worker 按 玩家 → 角色存储，服务器端合并去重 history（上限 200）；`list_characters` 与 `character` 参数；连接器 URL 与 Bearer 不变。实机验收：Windows 加入后上传，list_characters 看到两台设备的数据，默认是最新角色 |
+| T22 | 一个玩家多台设备（D24） | doing（模拟全部通过；Worker 已重新部署，见 VALIDATION 2026-11-28；2026-12-01 Windows 实机 `-Join` 成功、上传令牌 PASS；待游玩中上传和 list_characters 看到两台设备） | `configure-remote -Export` 打印 `wcb1:` 加入码，新设备 `-Join` 写 remote.json（600）、打开上传、-Check，不需要 Node/wrangler/Cloudflare 登录；Worker 按 玩家 → 角色存储，服务器端合并去重 history（上限 200）；`list_characters` 与 `character` 参数；连接器 URL 与 Bearer 不变。实机验收：Windows 加入后上传，list_characters 看到两台设备的数据，默认是最新角色 |
 | T23 | 多用户托管（给朋友用） | todo（D25：暂不做，用户主要自己用） | 以后阶段（若做，按 D25 的网页设置方案）：每个用户自己的上传/读取令牌映射到各自的玩家 id（各一个 Durable Object）；现有数据为玩家 `default`，不迁移；令牌管理与撤销方案先定 |
 | T24 | 角色数据批次 1 + 接口探测（D26） | doing（模拟全部通过；待实机 `/lcb probe` 和真实数据核对） | 插件 0.3.0：登录后自动探测（D27，`/lcb probe` 可再跑）生成 probe.json；快照含 experience、money、bindLocation、bags 摘要、skills/professions、talents；本地与远程 MCP 输出一致。实机验收：登录后不需要任何操作，probe.json 自动出现（D27），各分区 capabilities=true 或有明确错误；天赋每系点数、专业等级、背包空格与游戏界面一致 |
 | T25 | 角色数据批次 2/3 | todo（等 T24 的探测结果） | 批次 2：完整天赋（含 11/16/21/31 级关键天赋）、已学技能、声望、副本锁定、规则集/体验预设。批次 3：传承点、训练师可学内容和专业配方（只在玩家打开窗口时记录）、银行。每项先按探测结果确认接口，不套用经典版 |

@@ -120,6 +120,7 @@ Run `check-setup.bat` first; it tells you which step is broken.
 | wow-context doesn't appear in the AI client | Run `install-mcp.bat` again, then **fully** quit and reopen the client |
 | Mac: Claude's log `~/Library/Logs/Claude/mcp-server-wow-context.log` says "Access to the path … is denied" | The folder is in Documents/Desktop/Downloads/iCloud. Update to the latest version, run `install-mcp.command`, restart `start.command`, then fully quit (Cmd+Q) and reopen Claude |
 | You moved the folder | Run `install-mcp.bat` again |
+| Windows: `install-mcp.bat` says it updated `%APPDATA%\Claude\claude_desktop_config.json`, but Claude never shows wow-context | Current Claude versions keep settings in `%LOCALAPPDATA%\Claude-Data\...` instead. Update this folder to the latest version and run `install-mcp.bat` again; it finds the new location by itself |
 
 ## Steps for AI agents
 

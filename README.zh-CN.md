@@ -59,7 +59,7 @@ WoW Forever（魔兽世界：无限）是独立的产品线，不是经典怀旧
 
 把路径换成本文件夹的实际位置。macOS 上 command 用 `pwsh` 的完整路径，并去掉 `-ExecutionPolicy Bypass`。
 
-Claude Desktop（Windows：`%APPDATA%\Claude\claude_desktop_config.json`；macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`）：
+Claude Desktop（Windows：新版本在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\claude_desktop_config.json`，旧版本在 `%APPDATA%\Claude\claude_desktop_config.json`；macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`）：
 
 ```json
 {"mcpServers":{"wow-context":{"command":"powershell.exe","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","C:\\path\\to\\wow-context-bridge\\mcp-server.ps1"]}}}

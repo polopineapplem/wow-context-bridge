@@ -175,3 +175,7 @@ macOS 实机测试中，Claude Desktop 启动的 `pwsh mcp-server.ps1` 报 “Ac
 D26 把探测做成只有输入 `/lcb probe` 才运行。这是我（agent）自己决定的，理由是调用未知函数“更稳妥”，但没有问用户，而且违背了用户一开始就说的“不要手动操作”（AGENTS.md）。用户指出后改为：登录或 /reload 约 10 秒后自动探测一次，战斗中顺延 15 秒，同一次登录里的加载画面不重跑；结果只随之后 4 份快照发送，不让每份快照都变大；读取器照旧存 `probe.json`。`/lcb probe` 保留为可选的再次运行。调用范围不变（只有规则集/传承命名空间的无参数 Get/Is/Has，全部 pcall）。
 
 教训：凡是给用户增加手动步骤的设计，都要先问，默认自动。
+
+## D28 — 2026-12-01 — Windows 上 Claude Desktop 配置改到 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>`
+
+在 Windows 游戏电脑上实测：当前版本的 Claude 桌面应用把数据（含 `claude_desktop_config.json`）放在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\`，`%APPDATA%\Claude` 只剩一个 `.user-data-left.*` 标记，应用不再读取。旧的 `Find-ClaudeConfigPath` 因为 `%APPDATA%\Claude` 文件夹还在，就把配置写到那里，结果 install-mcp 显示成功、check-setup 却报 “Not configured”，Claude 里也看不到 wow-context。修改：`lib/common.ps1` 先找 `Claude-Data`（有多个配置文件夹时取配置文件最新的，都没有配置文件时取最新的文件夹），再找 Microsoft Store 版路径，最后才用 `%APPDATA%\Claude`。install-mcp 和 check-setup 共用这个函数，所以一起修好。macOS 路径不变（没有在 Mac 上见到同样的迁移，未验证）。

@@ -121,6 +121,20 @@ T21（同日，模拟）：`node --test remote/test/*.test.mjs` 13 项通过。�
 
 未验证：插件 0.3.0 在真实 Forever 客户端里加载和运行；各接口在 16001 上是否存在、返回布局（尤其天赋）；背包、专业、天赋数据与游戏界面是否一致；快照变大后的日志落盘延迟。
 
+## 2026-12-01 Windows 游戏电脑：安装、加入码、Claude 配置路径（T10 / T11 / T22 / D28）
+
+实机环境（Windows 11，Windows PowerShell 5.1.26100，游戏没开，没有 git/Node/Python）：
+- `mcp-server.ps1` 用管道送 initialize → tools/list → get_player_context：协议 2025-06-18，5 个工具，返回 11-28 的旧快照并正确标为 stale、reader not running。
+- `install-mcp.ps1` 修复前：`%APPDATA%\Claude` 只剩 `.user-data-left.*` 标记，真正的配置在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\`；默认参数会写错文件，check-setup 报 Claude Desktop “Not configured”。用 `-ClaudeConfigPath` 写入后 check-setup PASS。修复（D28）后 `Find-ClaudeConfigPath` 默认就返回 Claude-Data 下的文件。
+- `configure-remote -Check`：旧 remote.json（11-28 生成）上传令牌 401；`-Join <Mac 新加入码>` 后 `PASS upload token accepted`，读取检查按设计 SKIP。
+- `start.bat` 启动后 check-setup `ok=true`：游戏目录、插件（已与 checkout 一致）、游戏日志、MCP、Claude Desktop、Codex、远程上传全部 PASS，读取器只有“快照过旧”WARN（游戏没开）。
+
+- D28 修复后不带任何路径参数：`install-mcp -DryRun` 和 check-setup 都指向 Claude-Data 下的配置，Claude Desktop PASS。
+- 5.1 上的测试脚本：`tests/test-remote-push.ps1` 43 项全部 PASS。`test-reader.ps1` **在 5.1 上解析失败**（文件是不带 BOM 的 UTF-8、含中文字面量，5.1 按系统代码页读取成乱码，报 “The hash literal was incomplete”）；这是测试脚本本身的问题，读取器和 MCP 在 5.1 上正常，未修。
+- 从 agent 的 shell 用 Start-Process 打开的 start.bat 运行约十几分钟后退出（player.json 最后刷新 13:54），应该是 agent 工具的进程随命令结束被清理，不是读取器的问题；读取器需要用户自己双击启动。
+
+未验证：游戏内加载插件 0.3.0、live 数据、probe.json；本机上传的快照出现在 Worker 上、list_characters 两台设备；Claude 桌面应用重开后实际调用工具。
+
 ## 尚未覆盖
 
 - 多次角色切换、长时间运行、断电、重启和文件轮转压力。

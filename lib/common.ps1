@@ -95,6 +95,18 @@ function Find-ClaudeConfigPath {
   $candidates=@()
   if ((Test-IsMac) -and $env:HOME) { $candidates+=(Join-Path $env:HOME 'Library/Application Support/Claude/claude_desktop_config.json') }
   if ($env:LOCALAPPDATA) {
+    # Newer Windows builds keep their data in %LOCALAPPDATA%\Claude-Data\<profile> and leave only a
+    # ".user-data-left.*" marker in %APPDATA%\Claude, which the app no longer reads (D28).
+    # Several profiles: prefer the one whose config was written last, else the newest folder.
+    $dataRoot=Join-Path $env:LOCALAPPDATA 'Claude-Data'
+    if (Test-Path -LiteralPath $dataRoot) {
+      $profiles=@(Get-ChildItem -LiteralPath $dataRoot -Directory -ErrorAction SilentlyContinue)
+      $withCfg=@($profiles | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'claude_desktop_config.json') } |
+        Sort-Object { (Get-Item -LiteralPath (Join-Path $_.FullName 'claude_desktop_config.json')).LastWriteTimeUtc } -Descending)
+      $pick=$null
+      if ($withCfg.Count -gt 0) { $pick=$withCfg[0] } elseif ($profiles.Count -gt 0) { $pick=@($profiles | Sort-Object LastWriteTimeUtc -Descending)[0] }
+      if ($pick) { $candidates+=(Join-Path $pick.FullName 'claude_desktop_config.json') }
+    }
     # Microsoft Store (MSIX) install keeps its roaming data inside the package.
     $pkgs=Join-Path $env:LOCALAPPDATA 'Packages'
     if (Test-Path -LiteralPath $pkgs) {

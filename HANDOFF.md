@@ -2,6 +2,14 @@
 
 ## 当前状态（每次会话结束时重写本节）
 
+更新：2026-12-01（第八次会话，Windows 游戏电脑，Claude Code；T22 加入、D28）。
+
+- **Windows 安装更新**：这台电脑原有 checkout（落后 4 个提交、无本地改动）已更新到 3504ed5 的内容，并在此基础上做了 D28 修复。本机**没有装 git**，文件是直接覆盖的，`.git` 仍停在 181f9b6；以后装 git 后 `git pull` 可能因“本地改动”拒绝，用 `git fetch` + `git reset --hard origin/main`（先确认 D28 改动已从别处推送）。
+- **D28**：当前 Windows 版 Claude 的配置在 `%LOCALAPPDATA%\Claude-Data\<配置文件夹>\claude_desktop_config.json`，`%APPDATA%\Claude` 已不被读取。`Find-ClaudeConfigPath` 改为先找 Claude-Data；install-mcp 和 check-setup 不再需要 `-ClaudeConfigPath`。README/INSTALL 中英文已同步。
+- **T22 加入（实机）**：旧 remote.json 的上传令牌被 Worker 拒绝（401，Mac 上令牌可能已更换）；用 Mac 打印的新加入码 `configure-remote -Join` 后 `PASS upload token accepted`。插件 0.3.0 已由 start.bat 复制到游戏目录（agent 启动的读取器窗口后来随 agent 进程被清理，需用户自己双击 start.bat）。test-remote-push 在 5.1 上 43 项 PASS；test-reader.ps1 在 5.1 上解析失败（无 BOM 中文，见 VALIDATION / T10）。
+- **验证（Windows PowerShell 5.1，实机环境，游戏没开）**：mcp-server.ps1 initialize/tools/list/get_player_context 正常（5 个工具，数据 stale）；check-setup 全部 PASS，只有读取器“快照过旧”的 WARN（游戏没开）；install-mcp 实写 Claude Desktop 和 Codex 配置。D28 修复后用默认参数重跑见 VALIDATION。**游戏里还没加载 0.3.0**，live 数据、probe.json、两台设备的 list_characters 都没验证。
+- **下一步（用户）**：完全退出并重开 Claude 桌面应用；开游戏登录玩一会儿；问“下一步做什么”确认数据年龄 < 1 分钟；在 claude.ai 问“有哪些角色？”验收 T22。然后按下面 11-29 的下一步核对 probe.json（T24）。**本次改动未提交**：在有 git 的机器上把 `lib/common.ps1`、README/INSTALL（中英）、docs 的改动提交推送。
+
 更新：2026-11-29（第七次会话，Mac，T24 插件 0.3.0，D26；同会话前面做了 T22/D24、D25）。
 
 - **T24（D26、D27）**：插件 0.3.0 加只读接口探测（每次登录约 10 秒后自动跑一次，D27 修正了 D26 的手动触发；结果随之后 4 份快照发送，读取器存为 player.json 旁的 `probe.json`；`/lcb probe` 可再跑）和批次 1：experience（含休息经验）、money、bindLocation、bags 摘要、skills（含专业）、GetProfessions 存在时的 professions、talents（每系点数、未分配、双天赋）。不进 history digest、不触发推送。本地 MCP 和 Worker 的 `get_player_context` 输出同样字段；ADVISOR 加用法。Worker 已重新部署（同时生效 ADVISOR 改动）。
